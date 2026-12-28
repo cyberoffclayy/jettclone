@@ -19,7 +19,8 @@
             android:name=".MainActivity"
             android:exported="true"
             android:hardwareAccelerated="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -32,6 +33,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 1"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone1"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone1"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -42,6 +44,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 2"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone2"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone2"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -52,6 +55,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 3"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone3"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone3"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -62,6 +66,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 4"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone4"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone4"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -72,6 +77,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 5"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone5"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone5"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -82,6 +88,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 6"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone6"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone6"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -92,6 +99,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 7"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone7"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone7"
             android:configChanges="keyboardHidden|orientation|screenSize" />
@@ -102,6 +110,7 @@
             android:hardwareAccelerated="true"
             android:label="JettClone 8"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:process=":clone8"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone8"
             android:configChanges="keyboardHidden|orientation|screenSize" />

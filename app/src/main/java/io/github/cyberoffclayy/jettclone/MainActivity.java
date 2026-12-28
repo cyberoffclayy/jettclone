@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -107,6 +108,9 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         navLp.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 14));
         root.addView(navBar, navLp);
+        // Bottom nav disembunyikan saat keyboard tampil (mis. kolom
+        // label/PIN) agar tidak menutupi konten & tombol simpan.
+        Ui.hideBarWhenKeyboard(root, navBar);
 
         setContentView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -382,7 +386,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
         page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.0.2. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.0.3. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -497,7 +501,7 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.0.2",
+        page.addView(emptyCard("Tentang JettClone v2.0.3",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
                         + "Proxy per clone menyusul di versi berikutnya.\n"
                         + "Package: io.github.cyberoffclayy.jettclone"));
@@ -695,6 +699,31 @@ public class MainActivity extends Activity {
         });
         sheet.addView(saveOnly, sLp);
 
+        // Saat kolom label/PIN difokuskan, geser sheet agar kolom dan
+        // tombol Simpan tidak tertutup keyboard.
+        label.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) {
+                    scroll.post(new Runnable() {
+                        @Override public void run() {
+                            scroll.smoothScrollTo(0, 0);
+                        }
+                    });
+                }
+            }
+        });
+        pin.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) {
+                    scroll.post(new Runnable() {
+                        @Override public void run() {
+                            scroll.smoothScrollTo(0, sheet.getHeight());
+                        }
+                    });
+                }
+            }
+        });
+
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setView(scroll)
                 .create();
@@ -702,6 +731,10 @@ public class MainActivity extends Activity {
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(Ui.rounded(Ui.BG2, 24, this));
+            // Jendela sheet menyusut saat keyboard tampil (bukan
+            // tertutup keyboard), isinya tetap bisa di-scroll.
+            dialog.getWindow().setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
     }
 

@@ -1,15 +1,21 @@
 package io.github.cyberoffclayy.jettclone;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -200,5 +206,144 @@ final class Ui {
     static LinearLayout.LayoutParams weight(float w) {
         return new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, w);
+    }
+
+    // ---------------- Toolbar vs keyboard ----------------
+
+    private static class BarState {
+        boolean hidden;
+        int height;
+        int topMargin;
+        int bottomMargin;
+        ValueAnimator animator;
+    }
+
+    /**
+     * Sembunyikan bar bawah (toolbar clone / nav utama) saat keyboard
+     * tampil, tampilkan lagi saat keyboard turun.
+     *
+     * Tanpa ini, dengan adjustResize bar ikut naik ke atas keyboard dan
+     * menutupi konten di bawahnya (mis. tombol "Berikutnya" halaman
+     * login Google). Bar disembunyikan dengan menganimasikan tinggi +
+     * margin + alpha ke 0 lalu GONE, sehingga area konten (WebView)
+     * membesar halus dan tombol halaman web tidak tertutup. Header dan
+     * address bar tidak disentuh, tetap terlihat.
+     *
+     * Deteksi: WindowInsets IME di API 30+, fallback membandingkan
+     * visible display frame untuk Android 9-10 (minSdk 28). State
+     * dijaga agar event beruntun selama animasi keyboard tidak
+     * memicu animasi berulang (anti-flicker).
+     */
+    static void hideBarWhenKeyboard(final View root, final View bar) {
+        final BarState st = new BarState();
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    boolean ime = insets.isVisible(WindowInsets.Type.ime())
+                            || insets.getInsets(WindowInsets.Type.ime()).bottom
+                                    > dp(v.getContext(), 80);
+                    setBarHidden(bar, st, ime);
+                    return insets; // jangan dikonsumsi, layout tetap normal
+                }
+            });
+        } else {
+            root.getViewTreeObserver().addOnGlobalLayoutListener(
+                    new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                        @Override
+                        public void onGlobalLayout() {
+                            Rect r = new Rect();
+                            root.getWindowVisibleDisplayFrame(r);
+                            int screenH = root.getRootView().getHeight();
+                            int keypadH = screenH - r.bottom;
+                            setBarHidden(bar, st, screenH > 0
+                                    && keypadH > screenH * 0.15);
+                        }
+                    });
+        }
+    }
+
+    private static void setBarHidden(final View bar, final BarState st,
+                                     final boolean hidden) {
+        if (st.hidden == hidden) return;
+        st.hidden = hidden;
+        if (st.animator != null) st.animator.cancel();
+        if (!(bar.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
+            bar.setVisibility(hidden ? View.GONE : View.VISIBLE);
+            return;
+        }
+        final LinearLayout.LayoutParams lp =
+                (LinearLayout.LayoutParams) bar.getLayoutParams();
+        final int fromH = Math.max(0, bar.getHeight());
+        final int fromTop = lp.topMargin;
+        final int fromBottom = lp.bottomMargin;
+        final float fromAlpha = bar.getAlpha();
+        final float fromTy = bar.getTranslationY();
+        final int toH;
+        final int toTop;
+        final int toBottom;
+        final float toAlpha;
+        final float toTy;
+        if (hidden) {
+            if (fromH > 0) {
+                st.height = fromH;
+                st.topMargin = fromTop;
+                st.bottomMargin = fromBottom;
+            }
+            toH = 0;
+            toTop = 0;
+            toBottom = 0;
+            toAlpha = 0f;
+            toTy = dp(bar.getContext(), 24);
+        } else {
+            bar.setVisibility(View.VISIBLE);
+            if (st.height <= 0) {
+                // Belum pernah disembunyikan: pulihkan apa adanya.
+                lp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                bar.setAlpha(1f);
+                bar.setTranslationY(0f);
+                bar.requestLayout();
+                return;
+            }
+            toH = st.height;
+            toTop = st.topMargin;
+            toBottom = st.bottomMargin;
+            toAlpha = 1f;
+            toTy = 0f;
+        }
+        ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(170);
+        anim.setInterpolator(new DecelerateInterpolator());
+        anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                float f = (Float) a.getAnimatedValue();
+                lp.height = Math.round(fromH + (toH - fromH) * f);
+                lp.topMargin = Math.round(fromTop + (toTop - fromTop) * f);
+                lp.bottomMargin = Math.round(
+                        fromBottom + (toBottom - fromBottom) * f);
+                bar.setAlpha(fromAlpha + (toAlpha - fromAlpha) * f);
+                bar.setTranslationY(fromTy + (toTy - fromTy) * f);
+                bar.requestLayout();
+            }
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator a) {
+                if (st.hidden) {
+                    bar.setVisibility(View.GONE);
+                } else {
+                    // Kembali ke WRAP_CONTENT agar adaptif rotasi/font.
+                    lp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                    lp.topMargin = st.topMargin;
+                    lp.bottomMargin = st.bottomMargin;
+                    bar.setAlpha(1f);
+                    bar.setTranslationY(0f);
+                    bar.requestLayout();
+                }
+            }
+        });
+        st.animator = anim;
+        anim.start();
     }
 }

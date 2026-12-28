@@ -208,6 +208,11 @@ public abstract class BaseCloneActivity extends Activity {
             @Override public void onClick(View v) { goToCloneList(); }
         }), Ui.weight(1f));
         root.addView(toolbar, tbLp);
+        // Saat keyboard tampil toolbar disembunyikan agar tidak naik
+        // ke atas keyboard dan menutupi tombol halaman web
+        // (mis. "Berikutnya" di login Google). Header + address bar
+        // tetap terlihat; toolbar muncul lagi saat keyboard turun.
+        Ui.hideBarWhenKeyboard(root, toolbar);
 
         setContentView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -334,7 +339,7 @@ public abstract class BaseCloneActivity extends Activity {
                 && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
             s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
         } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.0.2");
+            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.0.3");
         }
         try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
