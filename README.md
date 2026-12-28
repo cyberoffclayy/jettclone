@@ -1,4 +1,4 @@
-# JettClone v2.0
+# JettClone v2.0.1
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,7 +17,11 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Fitur v2.0
+## Fitur v2.0.1
+
+Perbaikan v2.0.1: beranda yang kosong di v2.0 (spacer layout membuat
+header memenuhi layar) diperbaiki; header dua baris agar muat layar
+sempit, semua LayoutParams eksplisit.
 
 Desain gelap teal premium dengan empat tab bawah: **Beranda**,
 **Proxy & IP**, **Cookie Manager**, dan **Pengaturan**.

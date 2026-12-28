@@ -94,6 +94,7 @@ public abstract class BaseCloneActivity extends Activity {
 
     private void buildUi() {
         LinearLayout root = Ui.col(this);
+        root.setGravity(Gravity.TOP | Gravity.START);
         root.setBackground(Ui.bgGradient());
 
         // Header: panah kembali (selalu terlihat) + logo + nama + menu
@@ -110,22 +111,26 @@ public abstract class BaseCloneActivity extends Activity {
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { goToCloneList(); }
         });
-        header.addView(back);
+        back.setMinWidth(0);
+        back.setMinimumWidth(0);
+        back.setMinHeight(0);
+        header.addView(back, Ui.wrapWrap());
         LogoView mark = new LogoView(this, LogoView.JETT);
         header.addView(mark, Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
         LinearLayout titles = Ui.col(this);
         titles.setPadding(Ui.dp(this, 8), 0, 0, 0);
         titleView = Ui.text(this, CloneStore.readName(this, cloneIndex()), 17, Ui.TEXT, true);
         titleView.setSingleLine(true);
-        titles.addView(titleView);
-        titles.addView(Ui.text(this, "sesi terpisah • IP: Direct", 11, Ui.MUTED, false));
+        titles.addView(titleView, Ui.matchWrap());
+        titles.addView(Ui.text(this, "sesi terpisah • IP: Direct", 11, Ui.MUTED, false),
+                Ui.matchWrap());
         header.addView(titles, Ui.weight(1f));
         Button menu = Ui.pill(this, "Menu", false);
         menu.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMenu(); }
         });
-        header.addView(menu);
-        root.addView(header);
+        header.addView(menu, Ui.wrapWrap());
+        root.addView(header, Ui.matchWrap());
 
         // Address bar pil
         LinearLayout addressRow = Ui.row(this);
@@ -162,7 +167,7 @@ public abstract class BaseCloneActivity extends Activity {
             @Override public void onClick(View v) { goFromAddressBar(); }
         });
         addressRow.addView(go, goLp);
-        root.addView(addressRow);
+        root.addView(addressRow, Ui.matchWrap());
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -204,7 +209,9 @@ public abstract class BaseCloneActivity extends Activity {
         }), Ui.weight(1f));
         root.addView(toolbar, tbLp);
 
-        setContentView(root);
+        setContentView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
     private Button toolButton(String label, boolean primary, View.OnClickListener l) {
@@ -217,6 +224,8 @@ public abstract class BaseCloneActivity extends Activity {
         b.setBackground(primary ? Ui.rounded(Ui.ACCENT, 16, this)
                 : Ui.rounded(Color.TRANSPARENT, 16, this));
         b.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         Ui.ripple(b, this, 16);
         b.setOnClickListener(l);
         return b;
@@ -447,7 +456,12 @@ public abstract class BaseCloneActivity extends Activity {
         scroll.setBackground(Ui.bgGradient());
         LinearLayout page = Ui.col(this);
         page.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 20));
-        scroll.addView(page);
+        scroll.addView(page, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+        scroll.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout head = Ui.row(this);
         LogoView mark = new LogoView(this, LogoView.JETT);
@@ -455,15 +469,15 @@ public abstract class BaseCloneActivity extends Activity {
         LinearLayout texts = Ui.col(this);
         texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
         texts.addView(Ui.text(this, CloneStore.readName(this, cloneIndex()),
-                22, Ui.TEXT, true));
+                22, Ui.TEXT, true), Ui.matchWrap());
         texts.addView(Ui.text(this, "Cookie & sesi clone ini terpisah penuh",
-                12, Ui.MUTED, false));
-        head.addView(texts);
-        page.addView(head);
+                12, Ui.MUTED, false), Ui.matchWrap());
+        head.addView(texts, Ui.weight(1f));
+        page.addView(head, Ui.matchWrap());
 
         TextView label = Ui.text(this, "AKSES CEPAT", 11, Ui.MUTED, true);
         label.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 12));
-        page.addView(label);
+        page.addView(label, Ui.matchWrap());
 
         String[] names = {"Google", "YouTube", "Facebook", "Instagram",
                 "WhatsApp", "X", "TikTok", "Telegram"};
@@ -495,16 +509,17 @@ public abstract class BaseCloneActivity extends Activity {
             TextView name = Ui.text(this, names[i], 11, Ui.TEXT, false);
             name.setGravity(Gravity.CENTER);
             name.setPadding(0, Ui.dp(this, 6), 0, 0);
-            item.addView(name);
+            item.addView(name, Ui.wrapWrap());
             item.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { loadUrl(url); }
             });
             GridLayout.LayoutParams gp = new GridLayout.LayoutParams();
             gp.width = 0;
+            gp.height = GridLayout.LayoutParams.WRAP_CONTENT;
             gp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             grid.addView(item, gp);
         }
-        page.addView(grid);
+        page.addView(grid, Ui.matchWrap());
 
         LinearLayout bubble = Ui.col(this);
         bubble.setBackground(Ui.rounded(0xFF005C4B, 16, this));
@@ -517,10 +532,10 @@ public abstract class BaseCloneActivity extends Activity {
                 "Login di clone ini aman. Cookie dan sesinya tidak terlihat "
                         + "oleh clone lain.", 13, 0xFFE7FFDB, false);
         msg.setLineSpacing(0, 1.3f);
-        bubble.addView(msg);
+        bubble.addView(msg, Ui.matchWrap());
         TextView tick = Ui.text(this, "✓✓", 11, 0xFF8FD8C3, false);
         tick.setGravity(Gravity.END);
-        bubble.addView(tick);
+        bubble.addView(tick, Ui.matchWrap());
         page.addView(bubble, bp);
 
         TextView hint = Ui.text(this,
@@ -529,7 +544,7 @@ public abstract class BaseCloneActivity extends Activity {
                 12, Ui.MUTED, false);
         hint.setPadding(0, Ui.dp(this, 18), 0, 0);
         hint.setLineSpacing(0, 1.3f);
-        page.addView(hint);
+        page.addView(hint, Ui.matchWrap());
         return scroll;
     }
 

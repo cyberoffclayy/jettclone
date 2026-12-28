@@ -47,49 +47,54 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         LinearLayout root = Ui.col(this);
+        root.setGravity(Gravity.TOP | Gravity.START);
         root.setBackground(Ui.bgGradient());
 
-        // Header
-        LinearLayout header = Ui.row(this);
-        header.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 6));
-        TextView title = Ui.text(this, "JettClone", 27, Ui.TEXT, true);
-        header.addView(title);
+        // Header dua baris agar muat layar sempit (~360dp):
+        // baris 1 judul + logo + gear, baris 2 chip proxy + Hapus Cache.
+        LinearLayout header = Ui.col(this);
+        header.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 4));
+        LinearLayout headerTop = Ui.row(this);
+        TextView title = Ui.text(this, "JettClone", 26, Ui.TEXT, true);
+        headerTop.addView(title, Ui.wrapWrap());
         LogoView mark = new LogoView(this, LogoView.JETT);
         LinearLayout.LayoutParams mp = Ui.lp(Ui.dp(this, 30), Ui.dp(this, 30));
         mp.leftMargin = Ui.dp(this, 4);
-        header.addView(mark, mp);
-        View spacer = new View(this);
-        header.addView(spacer, Ui.weight(1f));
-        TextView proxyChip = Ui.text(this, "◉ Proxy: Menyusul", 11, Ui.MUTED, true);
-        proxyChip.setBackground(Ui.strokePill(this));
-        proxyChip.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-        header.addView(proxyChip);
-        Button clearCache = Ui.pill(this, "Hapus Cache", false);
-        clearCache.setTextSize(12);
-        LinearLayout.LayoutParams ccLp = Ui.lp(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ccLp.leftMargin = Ui.dp(this, 8);
-        clearCache.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { clearAllCaches(); }
-        });
-        header.addView(clearCache, ccLp);
-        Button gear = Ui.pill(this, "⚙", false);
-        LinearLayout.LayoutParams gLp = Ui.lp(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        gLp.leftMargin = Ui.dp(this, 8);
+        headerTop.addView(mark, mp);
+        headerTop.addView(Ui.spacer(this));
+        Button gear = Ui.pill(this, "\u2699", false);
+        gear.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        gear.setContentDescription("Pengaturan");
         gear.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showTab(3); }
         });
-        header.addView(gear, gLp);
-        root.addView(header);
+        headerTop.addView(gear, Ui.wrapWrap());
+        header.addView(headerTop, Ui.matchWrap());
+
+        LinearLayout headerBottom = Ui.row(this);
+        LinearLayout.LayoutParams hbLp = Ui.matchWrap();
+        hbLp.topMargin = Ui.dp(this, 10);
+        TextView proxyChip = Ui.text(this, "\u25c9 Proxy: Menyusul", 11, Ui.MUTED, true);
+        proxyChip.setBackground(Ui.strokePill(this));
+        proxyChip.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        headerBottom.addView(proxyChip, Ui.wrapWrap());
+        headerBottom.addView(Ui.spacer(this));
+        Button clearCache = Ui.pill(this, "Hapus Cache", false);
+        clearCache.setTextSize(12);
+        clearCache.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { clearAllCaches(); }
+        });
+        headerBottom.addView(clearCache, Ui.wrapWrap());
+        header.addView(headerBottom, hbLp);
+        root.addView(header, Ui.matchWrap());
 
         TextView subtitle = Ui.text(this,
                 "Satu aplikasi, 8 browser clone. Setiap clone punya cookie dan sesi "
                         + "login sendiri, jadi bisa login akun berbeda di situs yang "
                         + "sama secara bersamaan.", 13, Ui.MUTED, false);
-        subtitle.setPadding(Ui.dp(this, 18), Ui.dp(this, 2), Ui.dp(this, 18), Ui.dp(this, 12));
+        subtitle.setPadding(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 12));
         subtitle.setLineSpacing(0, 1.25f);
-        root.addView(subtitle);
+        root.addView(subtitle, Ui.matchWrap());
 
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(
@@ -103,7 +108,9 @@ public class MainActivity extends Activity {
         navLp.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 14));
         root.addView(navBar, navLp);
 
-        setContentView(root);
+        setContentView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         showTab(0);
     }
 
@@ -119,9 +126,14 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout page = Ui.col(this);
+        page.setGravity(Gravity.TOP | Gravity.START);
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 16));
-        scroll.addView(page);
-        content.addView(scroll);
+        scroll.addView(page, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+        content.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         if (t == 0) buildHome(page);
         else if (t == 1) buildProxy(page);
         else if (t == 2) buildCookieManager(page);
@@ -141,6 +153,9 @@ public class MainActivity extends Activity {
             b.setTypeface(Typeface.DEFAULT_BOLD);
             b.setTextColor(tab == i ? Ui.ACCENT : Ui.MUTED);
             b.setBackgroundColor(Color.TRANSPARENT);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
             Ui.ripple(b, this, 16);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { showTab(idx); }
@@ -160,10 +175,10 @@ public class MainActivity extends Activity {
         statusBar.setBackground(Ui.cardBg(this));
         statusBar.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         TextView dot = Ui.text(this, "● ", 12, Ui.ACCENT, true);
-        statusBar.addView(dot);
-        statusBar.addView(Ui.text(this, active + " Aktif • 8 Slot", 13, Ui.TEXT, true));
-        View sp = new View(this);
-        statusBar.addView(sp, Ui.weight(1f));
+        statusBar.addView(dot, Ui.wrapWrap());
+        statusBar.addView(Ui.text(this, active + " Aktif • 8 Slot", 13, Ui.TEXT, true),
+                Ui.wrapWrap());
+        statusBar.addView(Ui.spacer(this));
         String[] filters = {"Semua", "Aktif", "Proxy"};
         for (int i = 0; i < 3; i++) {
             final int f = i;
@@ -171,9 +186,9 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { filter = f; showTab(0); }
             });
-            statusBar.addView(chip);
+            statusBar.addView(chip, Ui.wrapWrap());
         }
-        page.addView(statusBar);
+        page.addView(statusBar, Ui.matchWrap());
 
         if (filter == 2) {
             page.addView(emptyCard("Proxy per clone menyusul",
@@ -196,7 +211,7 @@ public class MainActivity extends Activity {
             }
             View card = cloneCard(i);
             LinearLayout.LayoutParams cp = Ui.weight(1f);
-            cp.height = LinearLayout.LayoutParams.MATCH_PARENT;
+            cp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
             if (shown % 2 == 0) cp.rightMargin = Ui.dp(this, 6);
             else cp.leftMargin = Ui.dp(this, 6);
             row.addView(card, cp);
@@ -207,7 +222,8 @@ public class MainActivity extends Activity {
                     "Buka salah satu clone dan kunjungi situs untuk memulai sesi."));
         } else if (shown % 2 == 1 && row != null) {
             View filler = new View(this);
-            LinearLayout.LayoutParams fp = Ui.weight(1f);
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(
+                    0, Ui.dp(this, 1), 1f);
             fp.leftMargin = Ui.dp(this, 6);
             row.addView(filler, fp);
         }
@@ -234,26 +250,28 @@ public class MainActivity extends Activity {
         });
 
         LinearLayout top = Ui.row(this);
-        top.addView(Ui.text(this, String.valueOf(clone), 30, Ui.ACCENT, true));
-        View sp = new View(this);
-        top.addView(sp, Ui.weight(1f));
+        top.addView(Ui.text(this, String.valueOf(clone), 30, Ui.ACCENT, true), Ui.wrapWrap());
+        top.addView(Ui.spacer(this));
         Button menu = new Button(this);
         menu.setText("⋮");
         menu.setTextSize(18);
         menu.setTextColor(Ui.MUTED);
         menu.setBackgroundColor(Color.TRANSPARENT);
         menu.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 4), 0);
+        menu.setMinWidth(0);
+        menu.setMinimumWidth(0);
+        menu.setMinHeight(0);
         Ui.ripple(menu, this, 999);
         menu.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { cloneMenu(clone); }
         });
-        top.addView(menu);
-        card.addView(top);
+        top.addView(menu, Ui.wrapWrap());
+        card.addView(top, Ui.matchWrap());
 
         String name = CloneStore.readName(this, clone);
         TextView nameView = Ui.text(this, name, 16, Ui.TEXT, true);
         nameView.setSingleLine(true);
-        card.addView(nameView);
+        card.addView(nameView, Ui.matchWrap());
         String last = CloneStore.readLastUrl(this, clone);
         String host = null;
         if (last != null) {
@@ -263,7 +281,7 @@ public class MainActivity extends Activity {
         TextView desc = Ui.text(this, host != null
                 ? "Terakhir: " + host : "Cookie & sesi terpisah", 12, Ui.MUTED, false);
         desc.setSingleLine(true);
-        card.addView(desc);
+        card.addView(desc, Ui.matchWrap());
 
         LinearLayout bottom = Ui.row(this);
         LinearLayout.LayoutParams bp = Ui.lp(
@@ -272,9 +290,8 @@ public class MainActivity extends Activity {
         TextView ip = Ui.text(this, "IP: Direct", 11, Ui.MUTED, true);
         ip.setBackground(Ui.strokePill(this));
         ip.setPadding(Ui.dp(this, 9), Ui.dp(this, 4), Ui.dp(this, 9), Ui.dp(this, 4));
-        bottom.addView(ip);
-        View sp2 = new View(this);
-        bottom.addView(sp2, Ui.weight(1f));
+        bottom.addView(ip, Ui.wrapWrap());
+        bottom.addView(Ui.spacer(this));
         boolean has = CloneStore.hasSession(this, clone);
         bottom.addView(Ui.text(this, "● ", 11, has ? Ui.ACCENT : 0xFF54655F, true));
         Button open = Ui.pill(this, "Buka", has);
@@ -282,7 +299,7 @@ public class MainActivity extends Activity {
         open.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openClone(clone, null); }
         });
-        bottom.addView(open);
+        bottom.addView(open, Ui.wrapWrap());
         card.addView(bottom, bp);
         return card;
     }
@@ -295,11 +312,11 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Ui.dp(this, 14);
         card.setLayoutParams(lp);
-        card.addView(Ui.text(this, title, 16, Ui.TEXT, true));
+        card.addView(Ui.text(this, title, 16, Ui.TEXT, true), Ui.matchWrap());
         TextView b = Ui.text(this, body, 13, Ui.MUTED, false);
         b.setPadding(0, Ui.dp(this, 6), 0, 0);
         b.setLineSpacing(0, 1.3f);
-        card.addView(b);
+        card.addView(b, Ui.matchWrap());
         return card;
     }
 
@@ -351,14 +368,14 @@ public class MainActivity extends Activity {
     // ---------------- Proxy & IP (menyusul) ----------------
 
     private void buildProxy(LinearLayout page) {
-        page.addView(Ui.text(this, "Proxy & IP\nManager", 30, Ui.TEXT, true));
+        page.addView(Ui.text(this, "Proxy & IP\nManager", 30, Ui.TEXT, true), Ui.matchWrap());
         TextView sub = Ui.text(this,
                 "Kelola server proxy & alokasi IP untuk setiap slot browser clone.",
                 13, Ui.MUTED, false);
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
-        page.addView(sub);
+        page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.0. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.0.1. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -374,14 +391,14 @@ public class MainActivity extends Activity {
     // ---------------- Cookie Manager ----------------
 
     private void buildCookieManager(LinearLayout page) {
-        page.addView(Ui.text(this, "Cookie Manager", 26, Ui.TEXT, true));
+        page.addView(Ui.text(this, "Cookie Manager", 26, Ui.TEXT, true), Ui.matchWrap());
         TextView sub = Ui.text(this,
                 "Lihat, ekspor, impor, atau reset cookie tiap clone. "
                         + "Ekspor cookie berisi data sesi sensitif — simpan baik-baik.",
                 13, Ui.MUTED, false);
         sub.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
         sub.setLineSpacing(0, 1.3f);
-        page.addView(sub);
+        page.addView(sub, Ui.matchWrap());
         for (int i = 1; i <= CloneStore.CLONE_COUNT; i++) {
             final int clone = i;
             LinearLayout card = Ui.col(this);
@@ -391,9 +408,11 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.topMargin = Ui.dp(this, 10);
             LinearLayout head = Ui.row(this);
-            head.addView(Ui.text(this, String.valueOf(clone) + "  ", 20, Ui.ACCENT, true));
+            head.addView(Ui.text(this, String.valueOf(clone) + "  ", 20, Ui.ACCENT, true),
+                    Ui.wrapWrap());
             LinearLayout texts = Ui.col(this);
-            texts.addView(Ui.text(this, CloneStore.readName(this, clone), 15, Ui.TEXT, true));
+            texts.addView(Ui.text(this, CloneStore.readName(this, clone), 15, Ui.TEXT, true),
+                    Ui.matchWrap());
             String last = CloneStore.readLastUrl(this, clone);
             String host = null;
             if (last != null) {
@@ -401,9 +420,9 @@ public class MainActivity extends Activity {
                 catch (Exception ignored) {}
             }
             texts.addView(Ui.text(this, host != null ? host : "Belum ada sesi",
-                    12, Ui.MUTED, false));
+                    12, Ui.MUTED, false), Ui.matchWrap());
             head.addView(texts, Ui.weight(1f));
-            card.addView(head);
+            card.addView(head, Ui.matchWrap());
             LinearLayout actions = Ui.row(this);
             LinearLayout.LayoutParams ap = Ui.lp(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -429,7 +448,7 @@ public class MainActivity extends Activity {
     // ---------------- Pengaturan global ----------------
 
     private void buildGlobalSettings(LinearLayout page) {
-        page.addView(Ui.text(this, "Pengaturan", 26, Ui.TEXT, true));
+        page.addView(Ui.text(this, "Pengaturan", 26, Ui.TEXT, true), Ui.matchWrap());
         final CloneStore.Settings g = CloneStore.readGlobal(this);
 
         LinearLayout card = Ui.col(this);
@@ -471,7 +490,7 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.0",
+        page.addView(emptyCard("Tentang JettClone v2.0.1",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
                         + "Proxy per clone menyusul di versi berikutnya.\n"
                         + "Package: io.github.cyberoffclayy.jettclone"));
@@ -479,12 +498,14 @@ public class MainActivity extends Activity {
 
     private View toggleRow(String title, String desc, Switch toggle) {
         LinearLayout row = Ui.row(this);
+        row.setLayoutParams(Ui.matchWrap());
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         LinearLayout texts = Ui.col(this);
-        texts.addView(Ui.text(this, title, 14, Ui.TEXT, false));
-        if (desc != null) texts.addView(Ui.text(this, desc, 12, Ui.MUTED, false));
+        texts.addView(Ui.text(this, title, 14, Ui.TEXT, false), Ui.matchWrap());
+        if (desc != null) texts.addView(Ui.text(this, desc, 12, Ui.MUTED, false),
+                Ui.matchWrap());
         row.addView(texts, Ui.weight(1f));
-        row.addView(toggle);
+        row.addView(toggle, Ui.wrapWrap());
         return row;
     }
 
@@ -522,22 +543,25 @@ public class MainActivity extends Activity {
         LinearLayout sheet = Ui.col(this);
         sheet.setBackground(Ui.bgGradient());
         sheet.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 20));
-        scroll.addView(sheet);
+        scroll.addView(sheet, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout head = Ui.row(this);
-        head.addView(Ui.text(this, "Pengaturan Clone " + clone, 20, Ui.TEXT, true));
+        head.addView(Ui.text(this, "Pengaturan Clone " + clone, 20, Ui.TEXT, true),
+                Ui.wrapWrap());
         TextView active = Ui.text(this,
                 CloneStore.hasSession(this, clone) ? "  ● Aktif" : "  ○ Belum aktif",
                 12, Ui.ACCENT, true);
-        head.addView(active);
-        sheet.addView(head);
+        head.addView(active, Ui.wrapWrap());
+        sheet.addView(head, Ui.matchWrap());
 
-        sheet.addView(sectionLabel("Label Clone"));
+        sheet.addView(sectionLabel("Label Clone"), Ui.matchWrap());
         final EditText label = styledInput(CloneStore.readName(this, clone));
         label.setHint("Contoh: Akun Utama IG");
-        sheet.addView(label);
+        sheet.addView(label, Ui.matchWrap());
 
-        sheet.addView(sectionLabel("Konfigurasi Proxy & IP"));
+        sheet.addView(sectionLabel("Konfigurasi Proxy & IP"), Ui.matchWrap());
         LinearLayout proxyRow = Ui.row(this);
         proxyRow.setBackground(Ui.cardBg(this));
         proxyRow.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
@@ -546,10 +570,10 @@ public class MainActivity extends Activity {
         TextView soon = Ui.text(this, "Menyusul", 12, Ui.ACCENT, true);
         soon.setBackground(Ui.strokePill(this));
         soon.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        proxyRow.addView(soon);
-        sheet.addView(proxyRow);
+        proxyRow.addView(soon, Ui.wrapWrap());
+        sheet.addView(proxyRow, Ui.matchWrap());
 
-        sheet.addView(sectionLabel("Sidik Jari & Perangkat (Fingerprint)"));
+        sheet.addView(sectionLabel("Sidik Jari & Perangkat (Fingerprint)"), Ui.matchWrap());
         final Spinner ua = styledSpinner(Fingerprint.UA_NAMES, s.uaPreset);
         LinearLayout uaRow = Ui.row(this);
         uaRow.addView(ua, Ui.weight(1f));
@@ -558,24 +582,24 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rLp.leftMargin = Ui.dp(this, 8);
         uaRow.addView(random, rLp);
-        sheet.addView(uaRow);
+        sheet.addView(uaRow, Ui.matchWrap());
 
         LinearLayout two = Ui.row(this);
         LinearLayout left = Ui.col(this);
-        left.addView(sectionLabel("Resolusi Layar"));
+        left.addView(sectionLabel("Resolusi Layar"), Ui.matchWrap());
         final Spinner screen = styledSpinner(Fingerprint.SCREEN_NAMES, s.screenPreset);
-        left.addView(screen);
+        left.addView(screen, Ui.matchWrap());
         LinearLayout right = Ui.col(this);
-        right.addView(sectionLabel("Bahasa & Zona Waktu"));
+        right.addView(sectionLabel("Bahasa & Zona Waktu"), Ui.matchWrap());
         final Spinner locale = styledSpinner(Fingerprint.LOCALE_NAMES, s.localePreset);
-        right.addView(locale);
+        right.addView(locale, Ui.matchWrap());
         LinearLayout.LayoutParams llp = Ui.weight(1f);
         llp.rightMargin = Ui.dp(this, 5);
         two.addView(left, llp);
         LinearLayout.LayoutParams rlp2 = Ui.weight(1f);
         rlp2.leftMargin = Ui.dp(this, 5);
         two.addView(right, rlp2);
-        sheet.addView(two);
+        sheet.addView(two, Ui.matchWrap());
 
         random.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -594,7 +618,7 @@ public class MainActivity extends Activity {
         final Switch adBlock = Ui.toggle(this, s.adBlock);
         sheet.addView(toggleRow("Blokir Pelacak & Iklan", null, adBlock));
 
-        sheet.addView(sectionLabel("Otomatisasi & Keamanan Sesi"));
+        sheet.addView(sectionLabel("Otomatisasi & Keamanan Sesi"), Ui.matchWrap());
         final Switch autoClear = Ui.toggle(this, s.autoClearCache);
         sheet.addView(toggleRow("Auto-Hapus Cache Saat Tutup", null, autoClear));
 
@@ -604,7 +628,7 @@ public class MainActivity extends Activity {
         pin.setHint("PIN 4–8 digit (kosongkan jika tidak diubah)");
         pin.setInputType(InputType.TYPE_CLASS_NUMBER
                 | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        sheet.addView(pin);
+        sheet.addView(pin, Ui.matchWrap());
         final Switch removePin = Ui.toggle(this, false);
         if (!s.pinHash.isEmpty()) {
             sheet.addView(toggleRow("Hapus Kunci PIN", null, removePin));

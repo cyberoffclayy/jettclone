@@ -85,6 +85,8 @@ final class Ui {
                 : strokePill(c));
         b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         b.setMinHeight(dp(c, 40));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         ripple(b, c, 999);
         return b;
     }
@@ -107,6 +109,8 @@ final class Ui {
         b.setBackground(g);
         b.setPadding(dp(c, 14), dp(c, 6), dp(c, 14), dp(c, 6));
         b.setMinHeight(dp(c, 36));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         ripple(b, c, 999);
         return b;
     }
@@ -134,7 +138,32 @@ final class Ui {
     static LinearLayout col(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.TOP | Gravity.START);
         return l;
+    }
+
+    /**
+     * Spacer fleksibel untuk row. WAJIB tinggi eksplisit 1dp:
+     * View polos dengan tinggi WRAP_CONTENT diukur setinggi spec AT_MOST
+     * (View.getDefaultSize), sehingga row-nya memenuhi layar dan
+     * mendorong saudara-saudaranya keluar layar (bug beranda v2.0).
+     */
+    static View spacer(Context c) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(0, dp(c, 1), 1f));
+        return v;
+    }
+
+    static LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    static LinearLayout.LayoutParams wrapWrap() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 
     static LinearLayout.LayoutParams lp(int w, int h) {
