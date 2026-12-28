@@ -3,6 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Jendela ngambang per clone di atas aplikasi lain -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".JettCloneApp"
@@ -114,6 +119,86 @@
             android:process=":clone8"
             android:taskAffinity="io.github.cyberoffclayy.jettclone.clone8"
             android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <service
+            android:name=".FloatingClone1Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone1">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone2Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone2">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone3Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone3">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone4Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone4">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone5Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone5">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone6Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone6">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone7Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone7">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
+
+        <service
+            android:name=".FloatingClone8Service"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":clone8">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Jendela browser clone ngambang di atas aplikasi lain" />
+        </service>
 
     </application>
 </manifest>

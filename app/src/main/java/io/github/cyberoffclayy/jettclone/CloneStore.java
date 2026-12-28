@@ -123,7 +123,7 @@ final class CloneStore {
             return s;
         }
 
-        private static int parseInt(String v, int def) {
+        static int parseInt(String v, int def) {
             try { return v == null ? def : Integer.parseInt(v.trim()); }
             catch (Exception e) { return def; }
         }
@@ -166,6 +166,45 @@ final class CloneStore {
             StringWriter w = new StringWriter();
             s.toProps().store(w, "jettclone");
             write(ctx, clone, "settings", w.toString());
+        } catch (Exception ignored) {}
+    }
+
+    // ---------------- Geometri jendela ngambang ----------------
+
+    /** Posisi & ukuran terakhir jendela ngambang per clone (px). -1 = belum ada. */
+    static final class FloatGeom {
+        int x = -1, y = -1, w = -1, h = -1, bubbleX = -1, bubbleY = -1;
+    }
+
+    static FloatGeom readFloatGeom(Context ctx, int clone) {
+        FloatGeom g = new FloatGeom();
+        String raw = read(ctx, clone, "floatgeom");
+        if (raw == null) return g;
+        try {
+            Properties p = new Properties();
+            p.load(new StringReader(raw));
+            g.x = Settings.parseInt(p.getProperty("x"), -1);
+            g.y = Settings.parseInt(p.getProperty("y"), -1);
+            g.w = Settings.parseInt(p.getProperty("w"), -1);
+            g.h = Settings.parseInt(p.getProperty("h"), -1);
+            g.bubbleX = Settings.parseInt(p.getProperty("bx"), -1);
+            g.bubbleY = Settings.parseInt(p.getProperty("by"), -1);
+        } catch (Exception ignored) {}
+        return g;
+    }
+
+    static void writeFloatGeom(Context ctx, int clone, FloatGeom g) {
+        try {
+            Properties p = new Properties();
+            p.setProperty("x", String.valueOf(g.x));
+            p.setProperty("y", String.valueOf(g.y));
+            p.setProperty("w", String.valueOf(g.w));
+            p.setProperty("h", String.valueOf(g.h));
+            p.setProperty("bx", String.valueOf(g.bubbleX));
+            p.setProperty("by", String.valueOf(g.bubbleY));
+            StringWriter w = new StringWriter();
+            p.store(w, "jettclone float");
+            write(ctx, clone, "floatgeom", w.toString());
         } catch (Exception ignored) {}
     }
 

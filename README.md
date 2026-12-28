@@ -1,4 +1,4 @@
-# JettClone v2.0.3
+# JettClone v2.1.0
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,7 +17,55 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Fitur v2.0.3
+## Fitur v2.1.0
+
+Baru di v2.1.0: **jendela ngambang per clone** di atas aplikasi lain.
+
+### Jendela ngambang
+
+Setiap clone bisa ditampilkan sebagai jendela kecil yang melayang di
+atas aplikasi lain (WhatsApp, game, dll), dan **dua clone atau lebih
+bisa ngambang bersamaan** — misalnya Clone 1 dan Clone 2 berdampingan
+dengan sesi login masing-masing. Secara desain sampai 8 jendela bisa
+dibuka, tapi tiap jendela adalah browser penuh: makin banyak yang
+ngambang, makin besar pemakaian RAM dan baterai, dan Android bisa
+menutup jendela bila memori menipis. Aplikasi memberi peringatan
+sebelum membuka jendela keempat dan seterusnya.
+
+Cara pakai:
+
+1. Di beranda, ketuk menu **⋮** pada kartu clone > **Jendela
+   ngambang**. Atau dari dalam clone: **Menu > Jendela ngambang**
+   (halaman yang sedang dibuka ikut pindah ke jendela kecil).
+2. Pertama kali, Android meminta izin **"Tampil di atas aplikasi
+   lain"**. Ikuti tombol "Buka pengaturan", aktifkan izin untuk
+   JettClone, lalu kembali dan coba lagi. Di Android 13+ aplikasi
+   juga meminta izin notifikasi untuk notifikasi kecil penanda
+   jendela ngambang; menolaknya tidak menghalangi jendela tampil.
+3. Jendela membuka situs terakhir clone itu (atau akses cepat bila
+   belum ada). Cookie/sesi persis sama dengan clone layar penuh
+   karena jendela berjalan di proses clone yang sama. Pengaturan
+   fingerprint dan Blokir Pelacak & Iklan per clone ikut berlaku,
+   dan clone ber-PIN tetap meminta PIN sebelum jendelanya dibuka.
+4. **Geser header** jendela untuk memindah, **pegangan ⤡** di pojok
+   kanan bawah untuk mengubah ukuran. Posisi dan ukuran terakhir
+   diingat per clone.
+5. Tombol **—** mengecilkan jendela jadi **bubble** lingkaran logo J
+   + nomor clone (bisa digeser; ketuk untuk membuka lagi). Tombol
+   **⛶** membuka clone layar penuh dan menutup jendela ngambang.
+   Tombol **✕** menutup jendela clone itu saja. Jendela juga bisa
+   ditutup dari notifikasinya.
+
+Catatan jendela ngambang:
+
+- Mengetik di form web dan address bar mini berfungsi; keyboard
+  tampil di atas aplikasi lain seperti biasa. Di sebagian HP,
+  keyboard bisa menutupi sebagian jendela — geser jendelanya ke atas.
+- Video layar penuh (fullscreen) dan unggah berkas dari jendela
+  ngambang tidak didukung; buka clone layar penuh (⛶) untuk itu.
+- Sentuhan di luar jendela tetap diteruskan ke aplikasi di bawahnya.
+
+## Fitur sebelumnya
 
 Perbaikan v2.0.3: toolbar bawah clone (dan bottom nav layar
 utama) disembunyikan halus saat keyboard tampil, jadi tidak lagi
@@ -121,5 +169,5 @@ Atau push ke GitHub: workflow **Build JettClone APK** di
 `.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
 sebagai artifact bernama `JettClone`.
 
-Package: `io.github.cyberoffclayy.jettclone` • versionCode 5 • versionName 2.0.3
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 6 • versionName 2.1.0
 • Android 9+ (minSdk 28).

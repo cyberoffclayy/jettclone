@@ -331,14 +331,49 @@ public class MainActivity extends Activity {
     }
 
     private void cloneMenu(final int clone) {
-        String[] items = {"Pengaturan clone", "Ganti nama", "Reset sesi"};
+        String[] items = {"Jendela ngambang", "Pengaturan clone",
+                "Ganti nama", "Reset sesi"};
         new AlertDialog.Builder(this)
                 .setTitle(CloneStore.readName(this, clone))
                 .setItems(items, (dialog, which) -> {
-                    if (which == 0) showCloneSettings(clone);
-                    else if (which == 1) renameClone(clone);
+                    if (which == 0) openFloating(clone);
+                    else if (which == 1) showCloneSettings(clone);
+                    else if (which == 2) renameClone(clone);
                     else openClone(clone, "reset");
                 })
+                .show();
+    }
+
+    /** Buka jendela ngambang; PIN clone tetap dihormati. */
+    private void openFloating(final int clone) {
+        final CloneStore.Settings s = CloneStore.readSettings(this, clone);
+        if (s.pinHash == null || s.pinHash.isEmpty()) {
+            Floating.launch(this, clone, null, null);
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setHint("PIN Clone " + clone);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER
+                | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Ui.MUTED);
+        input.setGravity(Gravity.CENTER);
+        input.setTextSize(20);
+        new AlertDialog.Builder(this)
+                .setTitle("Clone Terkunci")
+                .setMessage("Masukkan PIN untuk membuka jendela ngambang "
+                        + CloneStore.readName(this, clone))
+                .setView(input)
+                .setPositiveButton("Buka", (d, w) -> {
+                    String pin = input.getText().toString().trim();
+                    if (CloneStore.hashPin(clone, pin).equals(s.pinHash)) {
+                        Floating.launch(this, clone, null, null);
+                    } else {
+                        Toast.makeText(this, "PIN salah",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Batal", null)
                 .show();
     }
 
@@ -386,7 +421,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
         page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.0.3. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.1.0. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -501,8 +536,11 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.0.3",
+        page.addView(emptyCard("Tentang JettClone v2.1.0",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
+                        + "Baru: jendela ngambang per clone di atas aplikasi "
+                        + "lain (menu ⋮ > Jendela ngambang) — dua clone atau "
+                        + "lebih bisa tampil bersamaan.\n"
                         + "Proxy per clone menyusul di versi berikutnya.\n"
                         + "Package: io.github.cyberoffclayy.jettclone"));
     }

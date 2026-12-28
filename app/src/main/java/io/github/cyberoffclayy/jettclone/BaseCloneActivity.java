@@ -339,7 +339,7 @@ public abstract class BaseCloneActivity extends Activity {
                 && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
             s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
         } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.0.3");
+            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.0");
         }
         try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -617,18 +617,36 @@ public abstract class BaseCloneActivity extends Activity {
     // ---------------- Menu ----------------
 
     private void showMenu() {
-        String[] items = {"Tes cookie", "Ekspor Cookie", "Impor Cookie (JSON)",
-                "Reset Sesi", "Tentang isolasi clone"};
+        String[] items = {"Jendela ngambang", "Tes cookie", "Ekspor Cookie",
+                "Impor Cookie (JSON)", "Reset Sesi", "Tentang isolasi clone"};
         new AlertDialog.Builder(this)
                 .setTitle(CloneStore.readName(this, cloneIndex()))
                 .setItems(items, (dialog, which) -> {
-                    if (which == 0) loadCookieTest();
-                    else if (which == 1) exportCookies();
-                    else if (which == 2) importCookies();
-                    else if (which == 3) confirmClearData();
+                    if (which == 0) openFloating();
+                    else if (which == 1) loadCookieTest();
+                    else if (which == 2) exportCookies();
+                    else if (which == 3) importCookies();
+                    else if (which == 4) confirmClearData();
                     else showAbout();
                 })
                 .show();
+    }
+
+    /**
+     * Pindah ke jendela ngambang di atas aplikasi lain. PIN sudah
+     * terverifikasi untuk membuka clone ini. Activity ditutup setelah
+     * service jalan agar tidak ada dua WebView clone yang sama aktif
+     * bersamaan; sesi/cookie tetap sama karena prosesnya sama.
+     */
+    private void openFloating() {
+        String url = null;
+        if (webView != null && !showingHome) {
+            url = webView.getUrl();
+        }
+        if (url == null) url = CloneStore.readLastUrl(this, cloneIndex());
+        Floating.launch(this, cloneIndex(), url, new Runnable() {
+            @Override public void run() { finish(); }
+        });
     }
 
     private void loadCookieTest() {
