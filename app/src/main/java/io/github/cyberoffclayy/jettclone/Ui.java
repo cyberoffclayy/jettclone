@@ -26,8 +26,10 @@ import android.widget.TextView;
 final class Ui {
     static final int BG = 0xFF06110F;
     static final int BG2 = 0xFF0A1F1C;
-    static final int CARD = 0xE6122422;
-    static final int CARD2 = 0xE6182E2B;
+    // Opaque (bukan semi-transparan) agar scroll tidak membayar
+    // blending/overdraw di tiap frame.
+    static final int CARD = 0xFF122422;
+    static final int CARD2 = 0xFF182E2B;
     static final int STROKE = 0x5534E0C0;
     static final int TEXT = 0xFFF2F7F5;
     static final int MUTED = 0xFF9DB8B2;
@@ -67,6 +69,10 @@ final class Ui {
      * Ripple + animasi tekan halus (scale 0.97) untuk efek sentuhan
      * yang smooth. Animasi ringan berbasis properti, aman di HP kentang.
      */
+    /** Interpolator bersama: tanpa alokasi baru tiap sentuhan. */
+    static final DecelerateInterpolator EASE_OUT =
+            new DecelerateInterpolator(1.6f);
+
     static void ripple(final View v, Context c, float radiusDp) {
         GradientDrawable mask = rounded(Color.WHITE, radiusDp, c);
         RippleDrawable r = new RippleDrawable(
@@ -77,16 +83,23 @@ final class Ui {
             @Override public boolean onTouch(View view, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        // ViewPropertyAnimator jalan di vsync
+                        // (Choreographer); withLayer mempromosikan
+                        // layer hardware hanya selama animasi.
+                        view.animate().cancel();
                         view.animate().scaleX(0.97f).scaleY(0.97f)
-                                .setDuration(90)
-                                .setInterpolator(new DecelerateInterpolator())
+                                .setDuration(80)
+                                .setInterpolator(EASE_OUT)
+                                .withLayer()
                                 .start();
                         break;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        view.animate().cancel();
                         view.animate().scaleX(1f).scaleY(1f)
-                                .setDuration(160)
-                                .setInterpolator(new DecelerateInterpolator())
+                                .setDuration(150)
+                                .setInterpolator(EASE_OUT)
+                                .withLayer()
                                 .start();
                         break;
                     default:
@@ -312,19 +325,27 @@ final class Ui {
             toTy = 0f;
         }
         ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(170);
-        anim.setInterpolator(new DecelerateInterpolator());
+        anim.setDuration(180);
+        anim.setInterpolator(EASE_OUT);
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator a) {
                 float f = (Float) a.getAnimatedValue();
-                lp.height = Math.round(fromH + (toH - fromH) * f);
-                lp.topMargin = Math.round(fromTop + (toTop - fromTop) * f);
-                lp.bottomMargin = Math.round(
+                int h = Math.round(fromH + (toH - fromH) * f);
+                int top = Math.round(fromTop + (toTop - fromTop) * f);
+                int bottom = Math.round(
                         fromBottom + (toBottom - fromBottom) * f);
                 bar.setAlpha(fromAlpha + (toAlpha - fromAlpha) * f);
                 bar.setTranslationY(fromTy + (toTy - fromTy) * f);
-                bar.requestLayout();
+                // requestLayout hanya bila ukuran benar-benar berubah
+                // frame ini; hindari layout thrash sia-sia.
+                if (h != lp.height || top != lp.topMargin
+                        || bottom != lp.bottomMargin) {
+                    lp.height = h;
+                    lp.topMargin = top;
+                    lp.bottomMargin = bottom;
+                    bar.requestLayout();
+                }
             }
         });
         anim.addListener(new AnimatorListenerAdapter() {

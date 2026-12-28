@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setScrollbarFadingEnabled(true);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setNestedScrollingEnabled(false);
         LinearLayout page = Ui.col(this);
         page.setGravity(Gravity.TOP | Gravity.START);
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 16));
@@ -148,7 +149,10 @@ public class MainActivity extends Activity {
         buildNav();
         // Fade masuk ringan tiap ganti tab / kembali ke beranda.
         page.setAlpha(0f);
-        page.animate().alpha(1f).setDuration(170).start();
+        page.setTranslationY(Ui.dp(this, 10));
+        page.animate().alpha(1f).translationY(0f)
+                .setDuration(200).setInterpolator(Ui.EASE_OUT)
+                .withLayer().start();
     }
 
     private void buildNav() {
@@ -421,7 +425,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
         page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.1.0. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.1.1. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -536,7 +540,7 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.1.0",
+        page.addView(emptyCard("Tentang JettClone v2.1.1",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
                         + "Baru: jendela ngambang per clone di atas aplikasi "
                         + "lain (menu ⋮ > Jendela ngambang) — dua clone atau "

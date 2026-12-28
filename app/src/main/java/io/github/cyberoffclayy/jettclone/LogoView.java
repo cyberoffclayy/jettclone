@@ -22,6 +22,17 @@ final class LogoView extends View {
 
     private final int kind;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Objek gambar dipakai ulang: onDraw tidak mengalokasi apa pun,
+    // penting saat logo ikut ter-scroll 60fps.
+    private final Path path = new Path();
+    private final RectF rect = new RectF();
+    private LinearGradient igShader;
+    private float igShaderKey = -1f;
+
+    private RectF rect(float l, float t, float r, float b) {
+        rect.set(l, t, r, b);
+        return rect;
+    }
 
     LogoView(Context c, int kind) {
         super(c);
@@ -55,18 +66,18 @@ final class LogoView extends View {
         // J berlapis: lapisan belakang redup, depan mint terang + titik.
         p.setColor(0x662EE6C8);
         p.setStrokeWidth(s * 0.09f);
-        Path back = new Path();
+        Path back = path; back.reset();
         back.moveTo(cx + s * 0.30f, cy - s * 0.28f);
         back.lineTo(cx + s * 0.30f, cy + s * 0.16f);
-        back.arcTo(new RectF(cx - s * 0.22f, cy - s * 0.10f,
+        back.arcTo(rect(cx - s * 0.22f, cy - s * 0.10f,
                 cx + s * 0.30f, cy + s * 0.42f), 0, 180);
         cv.drawPath(back, p);
         p.setColor(Ui.ACCENT);
         p.setStrokeWidth(s * 0.115f);
-        Path front = new Path();
+        Path front = path; front.reset();
         front.moveTo(cx + s * 0.14f, cy - s * 0.38f);
         front.lineTo(cx + s * 0.14f, cy + s * 0.10f);
-        front.arcTo(new RectF(cx - s * 0.34f, cy - s * 0.14f,
+        front.arcTo(rect(cx - s * 0.34f, cy - s * 0.14f,
                 cx + s * 0.14f, cy + s * 0.34f), 0, 180);
         cv.drawPath(front, p);
         p.setStyle(Paint.Style.FILL);
@@ -78,7 +89,7 @@ final class LogoView extends View {
         // G empat warna resmi: merah atas, kuning kiri, hijau bawah,
         // biru kanan + palang horizontal ke tengah.
         float r = s * 0.335f;
-        RectF box = new RectF(cx - r, cy - r, cx + r, cy + r);
+        RectF box = rect(cx - r, cy - r, cx + r, cy + r);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(s * 0.165f);
         p.setStrokeCap(Paint.Cap.BUTT);
@@ -96,10 +107,10 @@ final class LogoView extends View {
     private void drawYouTube(Canvas cv, float cx, float cy, float s) {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFFF0000);
-        cv.drawRoundRect(new RectF(cx - s * 0.43f, cy - s * 0.305f,
+        cv.drawRoundRect(rect(cx - s * 0.43f, cy - s * 0.305f,
                 cx + s * 0.43f, cy + s * 0.305f), s * 0.15f, s * 0.15f, p);
         p.setColor(Color.WHITE);
-        Path tri = new Path();
+        Path tri = path; tri.reset();
         tri.moveTo(cx - s * 0.10f, cy - s * 0.155f);
         tri.lineTo(cx - s * 0.10f, cy + s * 0.155f);
         tri.lineTo(cx + s * 0.175f, cy);
@@ -120,16 +131,22 @@ final class LogoView extends View {
 
     private void drawInstagram(Canvas cv, float cx, float cy, float s) {
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(cx - s / 2, cy + s / 2, cx + s / 2, cy - s / 2,
-                new int[]{0xFFFEDA75, 0xFFFA7E1E, 0xFFD62976, 0xFF962FBF},
-                null, Shader.TileMode.CLAMP));
-        cv.drawRoundRect(new RectF(cx - s * 0.42f, cy - s * 0.42f,
+        if (igShader == null || igShaderKey != s) {
+            igShaderKey = s;
+            igShader = new LinearGradient(cx - s / 2, cy + s / 2,
+                    cx + s / 2, cy - s / 2,
+                    new int[]{0xFFFEDA75, 0xFFFA7E1E, 0xFFD62976,
+                            0xFF962FBF},
+                    null, Shader.TileMode.CLAMP);
+        }
+        p.setShader(igShader);
+        cv.drawRoundRect(rect(cx - s * 0.42f, cy - s * 0.42f,
                 cx + s * 0.42f, cy + s * 0.42f), s * 0.25f, s * 0.25f, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
         p.setColor(Color.WHITE);
         p.setStrokeWidth(s * 0.062f);
-        cv.drawRoundRect(new RectF(cx - s * 0.285f, cy - s * 0.285f,
+        cv.drawRoundRect(rect(cx - s * 0.285f, cy - s * 0.285f,
                 cx + s * 0.285f, cy + s * 0.285f), s * 0.17f, s * 0.17f, p);
         cv.drawCircle(cx, cy, s * 0.145f, p);
         p.setStyle(Paint.Style.FILL);
@@ -144,7 +161,7 @@ final class LogoView extends View {
         cv.drawCircle(cx, cy, s * 0.44f, p);
         // Ekor gelembung di kiri-bawah.
         p.setColor(Color.WHITE);
-        Path tail = new Path();
+        Path tail = path; tail.reset();
         tail.moveTo(cx - s * 0.24f, cy + s * 0.10f);
         tail.lineTo(cx - s * 0.335f, cy + s * 0.335f);
         tail.lineTo(cx - s * 0.045f, cy + s * 0.26f);
@@ -164,16 +181,16 @@ final class LogoView extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeWidth(s * 0.085f);
-        Path curve = new Path();
+        Path curve = path; curve.reset();
         curve.moveTo(cx - s * 0.145f, cy - s * 0.155f);
         curve.quadTo(cx - s * 0.175f, cy + s * 0.145f,
                 cx + s * 0.155f, cy + s * 0.135f);
         cv.drawPath(curve, p);
         p.setStyle(Paint.Style.FILL);
         // Earpiece atas (tegak) dan bawah (mendatar).
-        cv.drawRoundRect(new RectF(cx - s * 0.20f, cy - s * 0.235f,
+        cv.drawRoundRect(rect(cx - s * 0.20f, cy - s * 0.235f,
                 cx - s * 0.09f, cy - s * 0.075f), s * 0.045f, s * 0.045f, p);
-        cv.drawRoundRect(new RectF(cx + s * 0.075f, cy + s * 0.08f,
+        cv.drawRoundRect(rect(cx + s * 0.075f, cy + s * 0.08f,
                 cx + s * 0.235f, cy + s * 0.19f), s * 0.045f, s * 0.045f, p);
     }
 
@@ -208,7 +225,7 @@ final class LogoView extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeWidth(s * 0.088f);
-        Path stem = new Path();
+        Path stem = path; stem.reset();
         stem.moveTo(cx + s * 0.085f, cy + s * 0.145f);
         stem.lineTo(cx + s * 0.085f, cy - s * 0.27f);
         stem.quadTo(cx + s * 0.10f, cy - s * 0.10f,
@@ -218,7 +235,7 @@ final class LogoView extends View {
         p.setStyle(Paint.Style.FILL);
         cv.save();
         cv.rotate(-18, cx - s * 0.045f, cy + s * 0.17f);
-        cv.drawOval(new RectF(cx - s * 0.175f, cy + s * 0.085f,
+        cv.drawOval(rect(cx - s * 0.175f, cy + s * 0.085f,
                 cx + s * 0.085f, cy + s * 0.255f), p);
         cv.restore();
     }
@@ -228,7 +245,7 @@ final class LogoView extends View {
         p.setColor(0xFF26A5E4);
         cv.drawCircle(cx, cy, s * 0.44f, p);
         p.setColor(Color.WHITE);
-        Path plane = new Path();
+        Path plane = path; plane.reset();
         plane.moveTo(cx + s * 0.30f, cy - s * 0.24f);
         plane.lineTo(cx - s * 0.30f, cy - s * 0.02f);
         plane.lineTo(cx - s * 0.10f, cy + s * 0.06f);

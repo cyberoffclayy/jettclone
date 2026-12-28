@@ -1,4 +1,4 @@
-# JettClone v2.1.0
+# JettClone v2.1.1
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,8 +17,14 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Fitur v2.1.0
+## Fitur v2.1.1
 
+Baru di v2.1.1: **pengerasan keamanan** (lihat bagian Keamanan) dan
+**optimasi kelancaran 60fps**: animasi berbasis vsync dengan
+interpolator halus, geser/ubah ukuran jendela ngambang dikoalesi
+maksimal sekali per frame, tanpa alokasi objek di jalur gambar/sentuh
+panas, dan overdraw scroll dikurangi. (Target desain; kelancaran
+nyata tetap bergantung perangkat.)
 Baru di v2.1.0: **jendela ngambang per clone** di atas aplikasi lain.
 
 ### Jendela ngambang
@@ -136,6 +142,35 @@ perangkat. Tidak ada IP atau ping contoh yang ditampilkan seolah nyata.
   tidak aman"). Itu kebijakan Google, bukan kerusakan aplikasi.
 - Notifikasi push situs tidak berjalan seperti aplikasi asli.
 
+## Keamanan
+
+- **HTTPS wajib** (sejak v2.1.1): lalu lintas HTTP polos (cleartext)
+  dimatikan di manifest + `network_security_config`. Alamat `http://`
+  yang diketik atau tautan `http://` yang diketuk otomatis di-upgrade
+  ke `https://`. Konsekuensinya jujur: **situs yang hanya menyediakan
+  HTTP tidak akan terbuka** — aplikasi menampilkan pesan jelas, bukan
+  membuka koneksi tidak terenkripsi diam-diam.
+- **Konten campuran ditolak** (`MIXED_CONTENT_NEVER_ALLOW`): halaman
+  HTTPS tidak boleh memuat skrip/gambar HTTP.
+- **Safe Browsing** WebView aktif untuk peringatan situs berbahaya.
+- **Sertifikat SSL tidak valid selalu dibatalkan**, tidak pernah
+  diteruskan (`handler.cancel()`).
+- WebView tidak boleh membaca berkas lokal/content provider,
+  geolokasi mati, dan aplikasi tidak menyimpan password/formulir —
+  sesi login cukup lewat cookie tiap clone. Unggah berkas tetap
+  berfungsi lewat pemilih berkas sistem.
+- **Cookie tersimpan lokal di HP**, terpisah per clone, tanpa server
+  JettClone. `allowBackup=false`, komponen yang diekspor hanya
+  MainActivity, dan tidak ada jembatan JavaScript
+  (`addJavascriptInterface`) ke kode aplikasi.
+- Batasan jujur: semua clone keluar dari **IP dan perangkat yang
+  sama**. Google/situs lain tetap bisa melihat banyak akun berasal
+  dari jaringan yang sama dan meminta verifikasi; fingerprint
+  JettClone adalah penyamaran permukaan, bukan anti-deteksi penuh.
+  Proxy per clone (menyusul) yang akan menutup celah IP ini.
+  Aktifkan verifikasi 2 langkah dan PIN clone untuk akun penting,
+  dan jangan bagikan berkas ekspor cookie ke siapa pun.
+
 ## Instal / update APK
 
 1. Unduh `JettClone.apk` ke HP Android (minimal Android 9).
@@ -169,5 +204,5 @@ Atau push ke GitHub: workflow **Build JettClone APK** di
 `.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
 sebagai artifact bernama `JettClone`.
 
-Package: `io.github.cyberoffclayy.jettclone` • versionCode 6 • versionName 2.1.0
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 7 • versionName 2.1.1
 • Android 9+ (minSdk 28).

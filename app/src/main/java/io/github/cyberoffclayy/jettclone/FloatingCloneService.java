@@ -13,6 +13,7 @@ import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Build;
+import android.view.Choreographer;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.text.InputType;
@@ -24,6 +25,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.net.http.SslError;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.ValueCallback;
@@ -31,6 +33,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -80,6 +83,42 @@ public abstract class FloatingCloneService extends Service {
     private CloneStore.FloatGeom geom;
     private boolean bubbleMode = false;
     private boolean windowAdded = false;
+    // Koalesi update jendela: MotionEvent bisa datang lebih rapat
+    // dari refresh layar; updateViewLayout maksimal sekali per
+    // frame vsync agar geser/resize mulus 60fps tanpa layout thrash.
+    private boolean frameUpdatePending = false;
+    private final Choreographer.FrameCallback frameCallback =
+            new Choreographer.FrameCallback() {
+                @Override
+                public void doFrame(long frameTimeNanos) {
+                    frameUpdatePending = false;
+                    applyWindowLayout();
+                }
+            };
+
+    private void applyWindowLayout() {
+        if (windowAdded && root != null && params != null) {
+            try { wm.updateViewLayout(root, params); }
+            catch (Exception ignored) {}
+        }
+    }
+
+    private void scheduleWindowLayout() {
+        if (!frameUpdatePending) {
+            frameUpdatePending = true;
+            Choreographer.getInstance().postFrameCallback(frameCallback);
+        }
+    }
+
+    /** Terapkan posisi terakhir sekarang juga (akhir geser/resize). */
+    private void flushWindowLayout() {
+        if (frameUpdatePending) {
+            frameUpdatePending = false;
+            Choreographer.getInstance()
+                    .removeFrameCallback(frameCallback);
+        }
+        applyWindowLayout();
+    }
     private boolean initialLoaded = false;
 
     @Override
@@ -123,7 +162,7 @@ public abstract class FloatingCloneService extends Service {
             loadInitial(url);
         } else if (url != null && webView != null
                 && !url.equals(webView.getUrl())) {
-            webView.loadUrl(url);
+            webView.loadUrl(BaseCloneActivity.upgradeHttps(url));
             if (bubbleMode) setBubbleMode(false);
         }
         return START_NOT_STICKY;
@@ -521,6 +560,7 @@ public abstract class FloatingCloneService extends Service {
     /** Geser jendela/bubble; untuk bubble, tap tanpa geser = buka. */
     private class DragTouch implements View.OnTouchListener {
         private final boolean isBubble;
+        private final int slopPx = Ui.dp(FloatingCloneService.this, 6);
         private float startRawX, startRawY;
         private int startX, startY;
         private boolean moved;
@@ -542,21 +582,18 @@ public abstract class FloatingCloneService extends Service {
                 case MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - startRawX;
                     float dy = e.getRawY() - startRawY;
-                    if (Math.abs(dx) > Ui.dp(FloatingCloneService.this, 6)
-                            || Math.abs(dy) > Ui.dp(FloatingCloneService.this, 6)) {
+                    if (Math.abs(dx) > slopPx || Math.abs(dy) > slopPx) {
                         moved = true;
                     }
                     params.x = startX + Math.round(dx);
                     params.y = startY + Math.round(dy);
                     clampParams();
-                    if (windowAdded) {
-                        try { wm.updateViewLayout(root, params); }
-                        catch (Exception ignored) {}
-                    }
+                    scheduleWindowLayout();
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    flushWindowLayout();
                     persistGeom();
                     if (isBubble && !moved
                             && e.getActionMasked() == MotionEvent.ACTION_UP) {
@@ -589,13 +626,11 @@ public abstract class FloatingCloneService extends Service {
                     params.height = startH
                             + Math.round(e.getRawY() - startRawY);
                     clampParams();
-                    if (windowAdded) {
-                        try { wm.updateViewLayout(root, params); }
-                        catch (Exception ignored) {}
-                    }
+                    scheduleWindowLayout();
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    flushWindowLayout();
                     persistGeom();
                     return true;
                 default:
@@ -610,13 +645,13 @@ public abstract class FloatingCloneService extends Service {
         if (webView == null) return;
         if (url != null && (url.startsWith("http://")
                 || url.startsWith("https://"))) {
-            webView.loadUrl(url);
+            webView.loadUrl(BaseCloneActivity.upgradeHttps(url));
             return;
         }
         String last = CloneStore.readLastUrl(this, cloneIndex());
         if (last != null && (last.startsWith("http://")
                 || last.startsWith("https://"))) {
-            webView.loadUrl(last);
+            webView.loadUrl(BaseCloneActivity.upgradeHttps(last));
         } else {
             loadQuickAccessHome();
         }
@@ -672,14 +707,31 @@ public abstract class FloatingCloneService extends Service {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Pengerasan keamanan v2.1.1: HTTPS wajib (lihat manifest +
+        // network_security_config), konten campuran ditolak, Safe
+        // Browsing aktif, WebView tidak boleh membaca berkas lokal
+        // atau content provider, geolokasi mati, dan aplikasi tidak
+        // menyimpan password/formulir (sesi cukup lewat cookie clone).
+        // Unggah berkas tetap jalan: pemilih berkas memakai intent
+        // eksternal, bukan akses berkas dari WebView.
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            s.setSafeBrowsingEnabled(true);
+        }
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setGeolocationEnabled(false);
+        s.setSavePassword(false);
+        s.setSaveFormData(false);
         // Pengaturan per clone ikut diterapkan di jendela ngambang.
         if (settings.uaPreset > 0
                 && settings.uaPreset < Fingerprint.UA_VALUES.length
                 && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
             s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
         } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.0");
+            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.1");
         }
         try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -697,7 +749,12 @@ public abstract class FloatingCloneService extends Service {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
                 if (scheme == null) return false;
-                if (scheme.equals("http") || scheme.equals("https")
+                if (scheme.equals("http")) {
+                    view.loadUrl(BaseCloneActivity.upgradeHttps(
+                            uri.toString()));
+                    return true;
+                }
+                if (scheme.equals("https")
                         || scheme.equals("about") || scheme.equals("data")
                         || scheme.equals("blob")) {
                     return false;
@@ -759,9 +816,37 @@ public abstract class FloatingCloneService extends Service {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
                     if (progress != null) progress.setVisibility(View.GONE);
-                    toast("Gagal memuat halaman. Cek koneksi lalu coba lagi.");
+                    if (error.getDescription() != null
+                            && error.getDescription().toString()
+                            .contains("CLEARTEXT")) {
+                        toast("Situs ini hanya menyediakan HTTP tidak "
+                                + "terenkripsi. Demi keamanan JettClone "
+                                + "hanya membuka HTTPS, jadi situs ini "
+                                + "tidak dibuka.");
+                    } else if (error.getErrorCode()
+                            == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE) {
+                        toast("Koneksi aman (HTTPS) ke situs ini gagal. "
+                                + "Situs mungkin hanya mendukung HTTP "
+                                + "tidak terenkripsi, yang tidak dibuka "
+                                + "JettClone demi keamanan.");
+                    } else {
+                        toast("Gagal memuat halaman. Cek koneksi lalu "
+                                + "coba lagi.");
+                    }
                 }
             }
+            @Override
+            public void onReceivedSslError(WebView view,
+                                           SslErrorHandler handler,
+                                           SslError error) {
+                // Sertifikat tidak valid = batalkan selalu, tidak
+                // pernah proceed. Ini yang melindungi login dari
+                // penyadapan di jaringan.
+                handler.cancel();
+                toast("Sertifikat keamanan situs ini tidak valid, "
+                        + "halaman dibatalkan demi keamanan.");
+            }
+
         });
 
         webView.setWebChromeClient(new WebChromeClient() {

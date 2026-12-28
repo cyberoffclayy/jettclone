@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.net.http.SslError;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.ValueCallback;
@@ -23,6 +24,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
@@ -289,7 +291,7 @@ public abstract class BaseCloneActivity extends Activity {
                 && (last.startsWith("http://") || last.startsWith("https://"))) {
             showingHome = false;
             homeView.setVisibility(View.GONE);
-            ensureWebView().loadUrl(last);
+            ensureWebView().loadUrl(upgradeHttps(last));
         } else {
             showHome();
         }
@@ -333,13 +335,30 @@ public abstract class BaseCloneActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Pengerasan keamanan v2.1.1: HTTPS wajib (lihat manifest +
+        // network_security_config), konten campuran ditolak, Safe
+        // Browsing aktif, WebView tidak boleh membaca berkas lokal
+        // atau content provider, geolokasi mati, dan aplikasi tidak
+        // menyimpan password/formulir (sesi cukup lewat cookie clone).
+        // Unggah berkas tetap jalan: pemilih berkas memakai intent
+        // eksternal, bukan akses berkas dari WebView.
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            s.setSafeBrowsingEnabled(true);
+        }
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setGeolocationEnabled(false);
+        s.setSavePassword(false);
+        s.setSaveFormData(false);
         if (settings.uaPreset > 0
                 && settings.uaPreset < Fingerprint.UA_VALUES.length
                 && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
             s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
         } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.0");
+            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.1");
         }
         try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -356,7 +375,16 @@ public abstract class BaseCloneActivity extends Activity {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
                 if (scheme == null) return false;
-                if (scheme.equals("http") || scheme.equals("https")
+                if (scheme.equals("http")) {
+                    // HTTPS wajib: tautan http:// di-upgrade, bukan
+                    // dibuka polos. Situs HTTP-only akan gagal dengan
+                    // pesan jelas di onReceivedError.
+                    showingHome = false;
+                    if (homeView != null) homeView.setVisibility(View.GONE);
+                    view.loadUrl(upgradeHttps(uri.toString()));
+                    return true;
+                }
+                if (scheme.equals("https")
                         || scheme.equals("about") || scheme.equals("data")
                         || scheme.equals("blob")) {
                     showingHome = false;
@@ -413,9 +441,39 @@ public abstract class BaseCloneActivity extends Activity {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
                     progress.setVisibility(View.GONE);
-                    toast("Gagal memuat halaman. Cek koneksi lalu Muat ulang.");
+                    if (error.getDescription() != null
+                            && error.getDescription().toString()
+                            .contains("CLEARTEXT")) {
+                        toast("Situs ini hanya menyediakan HTTP tidak "
+                                + "terenkripsi. Demi keamanan JettClone "
+                                + "hanya membuka HTTPS, jadi situs ini "
+                                + "tidak dibuka.");
+                    } else if (error.getErrorCode()
+                            == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE
+                            || error.getErrorCode()
+                            == WebViewClient.ERROR_BAD_URL) {
+                        toast("Koneksi aman (HTTPS) ke situs ini gagal. "
+                                + "Situs mungkin hanya mendukung HTTP "
+                                + "tidak terenkripsi, yang tidak dibuka "
+                                + "JettClone demi keamanan.");
+                    } else {
+                        toast("Gagal memuat halaman. Cek koneksi lalu "
+                                + "Muat ulang.");
+                    }
                 }
             }
+            @Override
+            public void onReceivedSslError(WebView view,
+                                           SslErrorHandler handler,
+                                           SslError error) {
+                // Sertifikat tidak valid = batalkan selalu, tidak
+                // pernah proceed. Ini yang melindungi login dari
+                // penyadapan di jaringan.
+                handler.cancel();
+                toast("Sertifikat keamanan situs ini tidak valid, "
+                        + "halaman dibatalkan demi keamanan.");
+            }
+
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -472,6 +530,7 @@ public abstract class BaseCloneActivity extends Activity {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setScrollbarFadingEnabled(true);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setNestedScrollingEnabled(false);
         LinearLayout page = Ui.col(this);
         page.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 20));
         scroll.addView(page, new FrameLayout.LayoutParams(
@@ -573,7 +632,10 @@ public abstract class BaseCloneActivity extends Activity {
         if (homeView != null) {
             homeView.setVisibility(View.VISIBLE);
             homeView.setAlpha(0f);
-            homeView.animate().alpha(1f).setDuration(160).start();
+            homeView.setTranslationY(Ui.dp(this, 10));
+            homeView.animate().alpha(1f).translationY(0f)
+                    .setDuration(200).setInterpolator(Ui.EASE_OUT)
+                    .withLayer().start();
         }
         if (webView != null) webView.stopLoading();
         progress.setVisibility(View.GONE);
@@ -592,9 +654,20 @@ public abstract class BaseCloneActivity extends Activity {
         loadUrl(normalizeUrl(input));
     }
 
+    /** http:// -> https:// (HTTPS wajib sejak v2.1.1). */
+    static String upgradeHttps(String url) {
+        if (url != null && url.regionMatches(true, 0, "http://", 0, 7)) {
+            return "https://" + url.substring(7);
+        }
+        return url;
+    }
+
     static String normalizeUrl(String input) {
         String s = input.trim();
-        if (s.startsWith("http://") || s.startsWith("https://")) return s;
+        if (s.regionMatches(true, 0, "http://", 0, 7)
+                || s.regionMatches(true, 0, "https://", 0, 8)) {
+            return upgradeHttps(s);
+        }
         boolean looksLikeDomain = !s.contains(" ") && s.contains(".")
                 && !s.startsWith(".") && !s.endsWith(".");
         if (looksLikeDomain) return "https://" + s;

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pengerasan keamanan v2.1.1: semua lalu lintas wajib HTTPS.
+     Alamat http:// yang diketik pengguna di-upgrade ke https://
+     oleh aplikasi; situs yang hanya menyediakan HTTP tidak dibuka. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
