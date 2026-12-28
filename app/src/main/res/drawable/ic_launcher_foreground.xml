@@ -1,23 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- J berlapis mint + titik emas: logo premium JettClone. -->
+<!-- Logo B: dua jendela clone tumpang tindih. Proporsi konsep
+     viewBox 100 (rect 24,24 dan 38,38 ukuran 42 rx12 garis 7)
+     diskala 0,68 dan dipusatkan di kanvas adaptive icon 108 agar
+     seluruhnya di dalam safe zone, tidak terpotong mask. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:strokeColor="#5A2EE6C8"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
+        android:strokeColor="#2DD4BF"
+        android:strokeWidth="4.76"
         android:fillColor="#00000000"
-        android:pathData="M72,30 v38 a20,20 0 0 1 -40,0" />
+        android:pathData="M40.48,32.32 h12.24 a8.16,8.16 0 0 1 8.16,8.16 v12.24 a8.16,8.16 0 0 1 -8.16,8.16 h-12.24 a8.16,8.16 0 0 1 -8.16,-8.16 v-12.24 a8.16,8.16 0 0 1 8.16,-8.16 z" />
     <path
-        android:strokeColor="#2EE6C8"
-        android:strokeWidth="9"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:pathData="M58,22 v44 a22,22 0 0 1 -44,0" />
-    <path
-        android:fillColor="#F0D79A"
-        android:pathData="M76,18 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+        android:strokeColor="#99F6E4"
+        android:strokeWidth="4.76"
+        android:fillColor="#2E2DD4BF"
+        android:pathData="M50,41.84 h12.24 a8.16,8.16 0 0 1 8.16,8.16 v12.24 a8.16,8.16 0 0 1 -8.16,8.16 h-12.24 a8.16,8.16 0 0 1 -8.16,-8.16 v-12.24 a8.16,8.16 0 0 1 8.16,-8.16 z" />
 </vector>

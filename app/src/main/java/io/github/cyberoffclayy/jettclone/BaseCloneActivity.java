@@ -60,7 +60,8 @@ import java.nio.charset.StandardCharsets;
  * - WebView hardware layer + offscreenPreRaster, tanpa preload clone lain.
  * - Beranda clone native dengan logo situs yang ditanam lokal.
  */
-public abstract class BaseCloneActivity extends Activity {
+public abstract class BaseCloneActivity extends Activity
+        implements CloneBrowser.Host {
 
     protected abstract int cloneIndex();
 
@@ -68,6 +69,7 @@ public abstract class BaseCloneActivity extends Activity {
     private static final int REQ_EXPORT = 1002;
     private static final int REQ_IMPORT = 1003;
 
+    private CloneBrowser browser;
     private WebView webView;
     private EditText addressBar;
     private TextView titleView;
@@ -86,7 +88,10 @@ public abstract class BaseCloneActivity extends Activity {
         settings = CloneStore.readSettings(this, cloneIndex());
         pendingMode = getIntent() != null ? getIntent().getStringExtra("mode") : null;
         buildUi();
-        if (settings.pinHash != null && !settings.pinHash.isEmpty()) {
+        boolean pinVerified = getIntent() != null
+                && getIntent().getBooleanExtra("pinVerified", false);
+        if (!pinVerified && settings.pinHash != null
+                && !settings.pinHash.isEmpty()) {
             askPin();
         } else {
             unlocked = true;
@@ -286,6 +291,23 @@ public abstract class BaseCloneActivity extends Activity {
         homeView = buildHomeView();
         container.addView(homeView);
 
+        // WebView clone ini mungkin sudah hidup di jendela ngambang
+        // (expand ⛶) atau tertinggal dari pemindahan: pasang WebView
+        // yang SAMA ke layar penuh tanpa memuat ulang halaman, jadi
+        // video/formulir/scroll utuh.
+        CloneBrowser existing = CloneBrowser.peek(cloneIndex());
+        if (existing != null && existing.hasPage()
+                && !existing.isQuickAccessHome()) {
+            browser = existing;
+            browser.updateSettings(settings);
+            attachBrowser();
+            showingHome = false;
+            homeView.setVisibility(View.GONE);
+            refreshFromBrowser();
+            handlePendingMode();
+            return;
+        }
+
         String last = CloneStore.readLastUrl(this, cloneIndex());
         if (pendingMode == null && last != null
                 && (last.startsWith("http://") || last.startsWith("https://"))) {
@@ -298,17 +320,39 @@ public abstract class BaseCloneActivity extends Activity {
         handlePendingMode();
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private WebView ensureWebView() {
-        if (webView == null) {
-            webView = new WebView(this);
-            webView.setLayoutParams(new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT));
-            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            setupWebView();
-            container.addView(webView, 0);
+    /** Pasang WebView bersama ke container activity ini. */
+    private void attachBrowser() {
+        // Bila jendela ngambang clone ini sedang aktif, tutup jendelanya
+        // (WebView-nya pindah ke sini, tidak dibuat WebView kedua).
+        FloatingCloneService active =
+                FloatingCloneService.activeInstance(cloneIndex());
+        browser.attachTo(container, this);
+        webView = browser.webView;
+        if (active != null) active.closeForTransfer();
+        // WebView di bawah beranda native.
+        container.bringChildToFront(homeView);
+    }
+
+    private void refreshFromBrowser() {
+        if (webView == null) return;
+        String url = webView.getUrl();
+        if (url != null && url.startsWith("http")) addressBar.setText(url);
+        String title = webView.getTitle();
+        if (title != null && !title.trim().isEmpty()) {
+            titleView.setText(CloneStore.readName(this, cloneIndex())
+                    + "  ·  " + title);
         }
+        progress.setVisibility(View.GONE);
+    }
+
+    private WebView ensureWebView() {
+        if (browser == null) {
+            browser = CloneBrowser.obtain(this, cloneIndex(), settings);
+        }
+        if (browser.host() != this) {
+            attachBrowser();
+        }
+        webView = browser.webView;
         return webView;
     }
 
@@ -320,206 +364,6 @@ public abstract class BaseCloneActivity extends Activity {
         else if ("import".equals(mode)) importCookies();
         else if ("reset".equals(mode)) confirmClearData();
         else if ("viewcookie".equals(mode)) viewCookies();
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private void setupWebView() {
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
-        s.setSupportZoom(true);
-        s.setBuiltInZoomControls(true);
-        s.setDisplayZoomControls(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        // Pengerasan keamanan v2.1.1: HTTPS wajib (lihat manifest +
-        // network_security_config), konten campuran ditolak, Safe
-        // Browsing aktif, WebView tidak boleh membaca berkas lokal
-        // atau content provider, geolokasi mati, dan aplikasi tidak
-        // menyimpan password/formulir (sesi cukup lewat cookie clone).
-        // Unggah berkas tetap jalan: pemilih berkas memakai intent
-        // eksternal, bukan akses berkas dari WebView.
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            s.setSafeBrowsingEnabled(true);
-        }
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setAllowFileAccessFromFileURLs(false);
-        s.setAllowUniversalAccessFromFileURLs(false);
-        s.setGeolocationEnabled(false);
-        s.setSavePassword(false);
-        s.setSaveFormData(false);
-        if (settings.uaPreset > 0
-                && settings.uaPreset < Fingerprint.UA_VALUES.length
-                && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
-            s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
-        } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.1");
-        }
-        try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setScrollbarFadingEnabled(true);
-
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, true);
-
-        final String inject = Fingerprint.injectionScript(settings, cloneIndex());
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme();
-                if (scheme == null) return false;
-                if (scheme.equals("http")) {
-                    // HTTPS wajib: tautan http:// di-upgrade, bukan
-                    // dibuka polos. Situs HTTP-only akan gagal dengan
-                    // pesan jelas di onReceivedError.
-                    showingHome = false;
-                    if (homeView != null) homeView.setVisibility(View.GONE);
-                    view.loadUrl(upgradeHttps(uri.toString()));
-                    return true;
-                }
-                if (scheme.equals("https")
-                        || scheme.equals("about") || scheme.equals("data")
-                        || scheme.equals("blob")) {
-                    showingHome = false;
-                    if (homeView != null) homeView.setVisibility(View.GONE);
-                    return false;
-                }
-                try {
-                    Intent intent;
-                    if (scheme.equals("intent")) {
-                        intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
-                    } else {
-                        intent = new Intent(Intent.ACTION_VIEW, uri);
-                    }
-                    startActivity(intent);
-                } catch (Exception e) {
-                    toast("Tidak ada aplikasi untuk membuka tautan ini");
-                }
-                return true;
-            }
-
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view,
-                                                              WebResourceRequest request) {
-                if (settings.adBlock && request.getUrl() != null
-                        && Fingerprint.isAdDomain(request.getUrl().getHost())) {
-                    return new WebResourceResponse("text/plain", "utf-8",
-                            new ByteArrayInputStream(new byte[0]));
-                }
-                return super.shouldInterceptRequest(view, request);
-            }
-
-            @Override
-            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                super.onPageStarted(view, url, favicon);
-                view.evaluateJavascript(inject, null);
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                view.evaluateJavascript(inject, null);
-                progress.setVisibility(View.GONE);
-                if (!showingHome && url != null
-                        && (url.startsWith("http://") || url.startsWith("https://"))) {
-                    addressBar.setText(url);
-                    CloneStore.writeLastUrl(BaseCloneActivity.this, cloneIndex(), url);
-                }
-                CookieManager.getInstance().flush();
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request,
-                                        WebResourceError error) {
-                super.onReceivedError(view, request, error);
-                if (request.isForMainFrame()) {
-                    progress.setVisibility(View.GONE);
-                    if (error.getDescription() != null
-                            && error.getDescription().toString()
-                            .contains("CLEARTEXT")) {
-                        toast("Situs ini hanya menyediakan HTTP tidak "
-                                + "terenkripsi. Demi keamanan JettClone "
-                                + "hanya membuka HTTPS, jadi situs ini "
-                                + "tidak dibuka.");
-                    } else if (error.getErrorCode()
-                            == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE
-                            || error.getErrorCode()
-                            == WebViewClient.ERROR_BAD_URL) {
-                        toast("Koneksi aman (HTTPS) ke situs ini gagal. "
-                                + "Situs mungkin hanya mendukung HTTP "
-                                + "tidak terenkripsi, yang tidak dibuka "
-                                + "JettClone demi keamanan.");
-                    } else {
-                        toast("Gagal memuat halaman. Cek koneksi lalu "
-                                + "Muat ulang.");
-                    }
-                }
-            }
-            @Override
-            public void onReceivedSslError(WebView view,
-                                           SslErrorHandler handler,
-                                           SslError error) {
-                // Sertifikat tidak valid = batalkan selalu, tidak
-                // pernah proceed. Ini yang melindungi login dari
-                // penyadapan di jaringan.
-                handler.cancel();
-                toast("Sertifikat keamanan situs ini tidak valid, "
-                        + "halaman dibatalkan demi keamanan.");
-            }
-
-        });
-
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView view, int newProgress) {
-                progress.setProgress(newProgress);
-                progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
-            }
-
-            @Override
-            public void onReceivedTitle(WebView view, String title) {
-                if (title != null && !title.trim().isEmpty() && !showingHome) {
-                    titleView.setText(CloneStore.readName(
-                            BaseCloneActivity.this, cloneIndex()) + "  ·  " + title);
-                }
-            }
-
-            @Override
-            public boolean onShowFileChooser(WebView view,
-                                             ValueCallback<Uri[]> callback,
-                                             FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = callback;
-                try {
-                    startActivityForResult(params.createIntent(), REQ_FILE_CHOOSER);
-                } catch (ActivityNotFoundException e) {
-                    fileCallback = null;
-                    toast("Tidak ada aplikasi pemilih berkas");
-                    return false;
-                }
-                return true;
-            }
-        });
-
-        webView.setDownloadListener(new DownloadListener() {
-            @Override
-            public void onDownloadStart(String url, String userAgent,
-                                        String contentDisposition, String mimeType,
-                                        long contentLength) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception e) {
-                    toast("Unduhan tidak bisa dibuka");
-                }
-            }
-        });
     }
 
     // ---------------- Beranda clone (native, logo lokal) ----------------
@@ -575,9 +419,18 @@ public abstract class BaseCloneActivity extends Activity {
             item.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
             Ui.ripple(item, this, 18);
             FrameLayout tile = new FrameLayout(this);
-            tile.setBackground(Ui.rounded(
-                    (kinds[i] == LogoView.X || kinds[i] == LogoView.TIKTOK)
-                            ? 0xFF16181D : Color.WHITE, 999, this));
+            // Tile seragam untuk semua situs: bentuk, ukuran, dan latar
+            // sama (kartu gelap teal membulat + garis tipis), glyph
+            // situs besar di tengah. Tidak lagi campur lingkaran putih
+            // dan lingkaran hitam.
+            android.graphics.drawable.GradientDrawable tileBg =
+                    new android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable
+                                    .Orientation.TL_BR,
+                            new int[]{0xFF16302C, 0xFF0B1F1C});
+            tileBg.setCornerRadius(Ui.dp(this, 18));
+            tileBg.setStroke(Math.max(1, Ui.dp(this, 1)), Ui.STROKE);
+            tile.setBackground(tileBg);
             LogoView logo = new LogoView(this, kinds[i]);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     Ui.dp(this, 47), Ui.dp(this, 47), Gravity.CENTER);
@@ -707,19 +560,122 @@ public abstract class BaseCloneActivity extends Activity {
 
     /**
      * Pindah ke jendela ngambang di atas aplikasi lain. PIN sudah
-     * terverifikasi untuk membuka clone ini. Activity ditutup setelah
-     * service jalan agar tidak ada dua WebView clone yang sama aktif
-     * bersamaan; sesi/cookie tetap sama karena prosesnya sama.
+     * terverifikasi untuk membuka clone ini.
+     *
+     * WebView yang SAMA dipindah ke overlay (lihat CloneBrowser):
+     * halaman tidak dimuat ulang, video yang sedang diputar lanjut.
+     * Activity tidak ditutup, hanya mundur ke belakang; expand ⛶ atau
+     * membuka lagi clone ini memasang WebView yang sama kembali ke
+     * layar penuh tanpa reload.
      */
     private void openFloating() {
+        if (browser != null && browser.hasPage()) {
+            browser.beginTransfer();
+        }
         String url = null;
         if (webView != null && !showingHome) {
             url = webView.getUrl();
         }
         if (url == null) url = CloneStore.readLastUrl(this, cloneIndex());
         Floating.launch(this, cloneIndex(), url, new Runnable() {
-            @Override public void run() { finish(); }
+            @Override public void run() { moveTaskToBack(true); }
+        }, new Runnable() {
+            @Override public void run() {
+                if (browser != null) browser.cancelTransfer();
+            }
         });
+    }
+
+    // ---------------- CloneBrowser.Host ----------------
+
+    @Override
+    public void onProgress(int newProgress) {
+        progress.setProgress(newProgress);
+        progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onTitle(String title) {
+        if (title != null && !title.trim().isEmpty() && !showingHome) {
+            titleView.setText(CloneStore.readName(this, cloneIndex())
+                    + "  ·  " + title);
+        }
+    }
+
+    @Override
+    public void onWebNavigation() {
+        showingHome = false;
+        if (homeView != null) homeView.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onPageFinished(String url) {
+        progress.setVisibility(View.GONE);
+        if (!showingHome && url != null
+                && (url.startsWith("http://") || url.startsWith("https://"))
+                && !url.startsWith("https://jettclone.local")) {
+            addressBar.setText(url);
+        }
+    }
+
+    @Override
+    public boolean showFileChooser(ValueCallback<Uri[]> callback,
+                                   android.webkit.WebChromeClient
+                                           .FileChooserParams params) {
+        if (fileCallback != null) fileCallback.onReceiveValue(null);
+        fileCallback = callback;
+        try {
+            startActivityForResult(params.createIntent(), REQ_FILE_CHOOSER);
+        } catch (ActivityNotFoundException e) {
+            fileCallback = null;
+            toast("Tidak ada aplikasi pemilih berkas");
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void showJsDialog(String message, String defaultValue,
+                             android.webkit.JsResult positive,
+                             android.webkit.JsResult negative) {
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(CloneStore.readName(this, cloneIndex()))
+                .setMessage(message);
+        final EditText input;
+        if (defaultValue != null) {
+            input = new EditText(this);
+            input.setText(defaultValue);
+            input.setTextColor(Ui.TEXT);
+            b.setView(input);
+        } else {
+            input = null;
+        }
+        b.setPositiveButton("OK", (d, w) -> {
+            if (positive instanceof android.webkit.JsPromptResult
+                    && input != null) {
+                ((android.webkit.JsPromptResult) positive)
+                        .confirm(input.getText().toString());
+            } else {
+                positive.confirm();
+            }
+        });
+        if (negative != null) {
+            b.setNegativeButton("Batal", (d, w) -> negative.cancel());
+        }
+        b.setOnCancelListener(d -> {
+            if (negative != null) negative.cancel();
+            else positive.confirm();
+        });
+        b.show();
+    }
+
+    @Override
+    public void openExternal(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            toast("Tidak ada aplikasi untuk membuka tautan ini");
+        }
     }
 
     private void loadCookieTest() {
@@ -954,7 +910,7 @@ public abstract class BaseCloneActivity extends Activity {
         }
     }
 
-    private void toast(String msg) {
+    public void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
@@ -972,9 +928,12 @@ public abstract class BaseCloneActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (webView != null) {
-            webView.onPause();
-            webView.pauseTimers();
+        // Jangan pause WebView yang sedang dipindah ke jendela ngambang
+        // atau sudah ditampung jendela ngambang: video harus lanjut.
+        if (browser != null && browser.host() == this
+                && !browser.isTransferring()) {
+            browser.webView.onPause();
+            browser.webView.pauseTimers();
         }
         CookieManager.getInstance().flush();
     }
@@ -982,9 +941,24 @@ public abstract class BaseCloneActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (webView != null) {
-            webView.resumeTimers();
-            webView.onResume();
+        if (!unlocked) return;
+        CloneBrowser existing = CloneBrowser.peek(cloneIndex());
+        if (existing != null && existing.hasPage()
+                && existing.host() != this
+                && !existing.isQuickAccessHome()) {
+            // Clone ini dibuka lagi (mis. dari recents) sementara
+            // WebView-nya ditampung jendela ngambang: ambil alih
+            // WebView yang sama ke layar penuh, tutup jendelanya,
+            // tanpa reload dan tanpa WebView kedua.
+            browser = existing;
+            browser.updateSettings(settings);
+            attachBrowser();
+            showingHome = false;
+            if (homeView != null) homeView.setVisibility(View.GONE);
+            refreshFromBrowser();
+        } else if (browser != null && browser.host() == this) {
+            browser.webView.resumeTimers();
+            browser.webView.onResume();
         }
     }
 
@@ -994,16 +968,15 @@ public abstract class BaseCloneActivity extends Activity {
             fileCallback.onReceiveValue(null);
             fileCallback = null;
         }
-        if (webView != null) {
-            if (settings != null && settings.autoClearCache) {
-                try { webView.clearCache(true); } catch (Exception ignored) {}
+        if (browser != null) {
+            if (browser.host() == this && !browser.isTransferring()) {
+                // Activity selesai normal (kembali ke daftar clone):
+                // WebView dihancurkan sungguhan, membebaskan memori.
+                browser.destroy();
             }
-            ViewGroup parent = (ViewGroup) webView.getParent();
-            if (parent != null) parent.removeView(webView);
-            webView.stopLoading();
-            webView.setWebChromeClient(null);
-            webView.setWebViewClient(null);
-            webView.destroy();
+            // Bila sedang dipindah / ditampung jendela ngambang,
+            // WebView dibiarkan hidup di registry CloneBrowser.
+            browser = null;
             webView = null;
         }
         super.onDestroy();

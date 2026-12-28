@@ -62,13 +62,24 @@ import java.io.ByteArrayInputStream;
  * Foreground service dengan notifikasi kecil agar Android tidak
  * mudah membunuh jendela saat aplikasi lain dibuka.
  */
-public abstract class FloatingCloneService extends Service {
+public abstract class FloatingCloneService extends Service
+        implements CloneBrowser.Host {
 
     protected abstract int cloneIndex();
 
     static final String EXTRA_URL = "url";
     private static final String ACTION_CLOSE =
             "io.github.cyberoffclayy.jettclone.FLOAT_CLOSE";
+    static final String ACTION_EXPAND =
+            "io.github.cyberoffclayy.jettclone.FLOAT_EXPAND";
+
+    /** Service ngambang yang sedang hidup per clone (proses sama). */
+    private static final java.util.Map<Integer, FloatingCloneService> ACTIVE =
+            new java.util.HashMap<>();
+
+    static FloatingCloneService activeInstance(int clone) {
+        return ACTIVE.get(clone);
+    }
     private static final String CHANNEL_ID = "jettclone_floating";
 
     private WindowManager wm;
@@ -76,7 +87,11 @@ public abstract class FloatingCloneService extends Service {
     private LinearLayout content;
     private FrameLayout bubble;
     private WindowManager.LayoutParams params;
+    private CloneBrowser browser;
     private WebView webView;
+    private FrameLayout webHolder;
+    /** WebView sedang dipindah ke layar penuh: jangan dihancurkan. */
+    private boolean transferringOut = false;
     private EditText addressBar;
     private ProgressBar progress;
     private CloneStore.Settings settings;
@@ -129,6 +144,7 @@ public abstract class FloatingCloneService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        ACTIVE.put(cloneIndex(), this);
         settings = CloneStore.readSettings(this, cloneIndex());
         geom = CloneStore.readFloatGeom(this, cloneIndex());
         startForegroundWithNotification();
@@ -156,40 +172,67 @@ public abstract class FloatingCloneService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_EXPAND.equals(intent.getAction())) {
+            expandFull();
+            return START_NOT_STICKY;
+        }
         String url = intent != null ? intent.getStringExtra(EXTRA_URL) : null;
         if (!initialLoaded) {
             initialLoaded = true;
-            loadInitial(url);
-        } else if (url != null && webView != null
-                && !url.equals(webView.getUrl())) {
-            webView.loadUrl(BaseCloneActivity.upgradeHttps(url));
-            if (bubbleMode) setBubbleMode(false);
+            // WebView yang sama dari activity clone sudah terpasang di
+            // buildWindow(): halaman TIDAK dimuat ulang. Muat URL
+            // terakhir hanya bila belum ada halaman sama sekali
+            // (jendela dibuka dari beranda, clone belum pernah dibuka).
+            if (browser != null && browser.hasPage()) {
+                String cur = webView.getUrl();
+                if (cur != null && cur.startsWith("http")
+                        && !cur.startsWith("https://jettclone.local")
+                        && addressBar != null) {
+                    addressBar.setText(cur);
+                }
+            } else {
+                loadInitial(url);
+            }
+        } else if (bubbleMode) {
+            // Dibuka lagi dari beranda saat sudah ngambang: cukup
+            // tampilkan jendelanya, jangan reload halaman.
+            setBubbleMode(false);
         }
         return START_NOT_STICKY;
     }
 
-    @Override
-    public void onDestroy() {
+    /**
+     * Activity clone mengambil alih WebView yang sama ke layar penuh:
+     * tutup jendela ini tanpa menghancurkan WebView-nya.
+     */
+    void closeForTransfer() {
+        transferringOut = true;
         persistGeom();
         if (windowAdded && wm != null && root != null) {
             try { wm.removeView(root); } catch (Exception ignored) {}
             windowAdded = false;
         }
-        if (webView != null) {
-            String cur = webView.getUrl();
-            if (cur != null && (cur.startsWith("http://")
-                    || cur.startsWith("https://"))) {
-                CloneStore.writeLastUrl(this, cloneIndex(), cur);
+        stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (ACTIVE.get(cloneIndex()) == this) ACTIVE.remove(cloneIndex());
+        persistGeom();
+        if (windowAdded && wm != null && root != null) {
+            try { wm.removeView(root); } catch (Exception ignored) {}
+            windowAdded = false;
+        }
+        if (browser != null) {
+            if (browser.host() == this && !transferringOut
+                    && !browser.isTransferring()) {
+                // Ditutup ✕ / notifikasi: WebView dihancurkan sungguhan.
+                browser.destroy();
+            } else if (browser.host() == this) {
+                // Dipindah ke layar penuh: lepas saja, tetap hidup.
+                browser.detachFrom(this);
             }
-            if (settings != null && settings.autoClearCache) {
-                try { webView.clearCache(true); } catch (Exception ignored) {}
-            }
-            ViewGroup parent = (ViewGroup) webView.getParent();
-            if (parent != null) parent.removeView(webView);
-            webView.stopLoading();
-            webView.setWebChromeClient(null);
-            webView.setWebViewClient(null);
-            webView.destroy();
+            browser = null;
             webView = null;
         }
         CookieManager.getInstance().flush();
@@ -285,16 +328,15 @@ public abstract class FloatingCloneService extends Service {
         content.addView(progress, Ui.lp(
                 LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 3)));
 
-        FrameLayout webHolder = new FrameLayout(this);
+        webHolder = new FrameLayout(this);
         content.addView(webHolder, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        webView = new WebView(this);
-        webView.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        webHolder.addView(webView);
-        setupWebView();
+        // WebView bersama per clone: bila activity clone sedang
+        // menampilkan halaman (mis. video YouTube), WebView yang sama
+        // dipindah ke sini tanpa reload.
+        browser = CloneBrowser.obtain(this, cloneIndex(), settings);
+        browser.attachTo(webHolder, this);
+        webView = browser.webView;
 
         // Pegangan ubah ukuran di pojok kanan bawah.
         TextView handle = Ui.text(this, "⤡", 18, Ui.ACCENT, true);
@@ -479,7 +521,12 @@ public abstract class FloatingCloneService extends Service {
             geom.w = params.width;
             geom.h = params.height;
             bubbleMode = true;
-            content.setVisibility(View.GONE);
+            // Konten tetap VISIBLE dengan ukuran jendela penuh di
+            // balik bubble (terpotong jendela kecil): WebView tidak
+            // dihancurkan, viewport tidak menyusut, video/audio lanjut.
+            content.setLayoutParams(new FrameLayout.LayoutParams(
+                    geom.w, geom.h));
+            content.setVisibility(View.VISIBLE);
             bubble.setVisibility(View.VISIBLE);
             int size = Ui.dp(this, 60);
             params.width = size;
@@ -495,6 +542,9 @@ public abstract class FloatingCloneService extends Service {
             geom.bubbleY = params.y;
             bubbleMode = false;
             bubble.setVisibility(View.GONE);
+            content.setLayoutParams(new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
             content.setVisibility(View.VISIBLE);
             params.width = geom.w > 0 ? geom.w : Ui.dp(this, 340);
             params.height = geom.h > 0 ? geom.h : Ui.dp(this, 500);
@@ -511,23 +561,23 @@ public abstract class FloatingCloneService extends Service {
     }
 
     private void expandFull() {
-        String cur = webView != null ? webView.getUrl() : null;
-        if (cur != null && (cur.startsWith("http://")
-                || cur.startsWith("https://"))) {
-            CloneStore.writeLastUrl(this, cloneIndex(), cur);
-        }
+        // WebView yang sama dipindah balik ke activity clone tanpa
+        // reload. PIN sudah terverifikasi saat jendela ini dibuka,
+        // jadi activity tidak meminta PIN lagi.
+        if (browser != null) browser.beginTransfer();
         Intent i = new Intent(this,
                 MainActivity.CLONE_ACTIVITIES[cloneIndex() - 1]);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        i.putExtra("pinVerified", true);
         try {
             startActivity(i);
         } catch (Exception e) {
+            if (browser != null) browser.cancelTransfer();
             Toast.makeText(this, "Clone layar penuh gagal dibuka",
                     Toast.LENGTH_LONG).show();
             return;
         }
-        // Tutup jendela ngambang agar tidak ada dua WebView clone
-        // yang sama aktif bersamaan.
+        transferringOut = true;
         stopSelf();
     }
 
@@ -658,29 +708,75 @@ public abstract class FloatingCloneService extends Service {
     }
 
     private void loadQuickAccessHome() {
+        if (browser != null) browser.setQuickAccessHome(true);
         String name = CloneStore.readName(this, cloneIndex())
                 .replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;");
+        // Akses cepat jendela ngambang: tile seragam + logo situs SVG
+        // inline yang ditanam lokal (tanpa unduhan internet), sama
+        // seperti beranda clone layar penuh.
+        String svgOpen = "<svg width='30' height='30' viewBox='0 0 100 100'>";
+        String google = svgOpen
+                + "<path d='M50 14a36 36 0 1 0 22 64' fill='none' stroke='#34A853' stroke-width='17'/>"
+                + "<path d='M14 50a36 36 0 0 1 10-25' fill='none' stroke='#FBBC05' stroke-width='17'/>"
+                + "<path d='M24 25A36 36 0 0 1 76 30' fill='none' stroke='#EA4335' stroke-width='17'/>"
+                + "<path d='M76 30a36 36 0 0 1-4 48' fill='none' stroke='#4285F4' stroke-width='17'/>"
+                + "<rect x='48' y='42' width='42' height='16' fill='#4285F4'/></svg>";
+        String youtube = svgOpen
+                + "<rect x='6' y='19' width='88' height='62' rx='16' fill='#FF0000'/>"
+                + "<path d='M40 35v30l26-15z' fill='#fff'/></svg>";
+        String facebook = svgOpen
+                + "<circle cx='50' cy='50' r='44' fill='#1877F2'/>"
+                + "<text x='56' y='88' font-size='72' font-weight='bold' fill='#fff' text-anchor='middle' font-family='sans-serif'>f</text></svg>";
+        String instagram = svgOpen
+                + "<defs><linearGradient id='ig' x1='0' y1='1' x2='1' y2='0'>"
+                + "<stop offset='0' stop-color='#FEDA75'/><stop offset='.45' stop-color='#FA7E1E'/>"
+                + "<stop offset='.75' stop-color='#D62976'/><stop offset='1' stop-color='#962FBF'/>"
+                + "</linearGradient></defs>"
+                + "<rect x='8' y='8' width='84' height='84' rx='25' fill='url(#ig)'/>"
+                + "<rect x='22' y='22' width='56' height='56' rx='17' fill='none' stroke='#fff' stroke-width='6'/>"
+                + "<circle cx='50' cy='50' r='14' fill='none' stroke='#fff' stroke-width='6'/>"
+                + "<circle cx='70' cy='30' r='4.5' fill='#fff'/></svg>";
+        String whatsapp = svgOpen
+                + "<circle cx='50' cy='50' r='44' fill='#25D366'/>"
+                + "<path d='M26 60L17 84l25-8z' fill='#fff'/>"
+                + "<circle cx='50' cy='49' r='30' fill='#fff'/>"
+                + "<circle cx='50' cy='49' r='24' fill='#25D366'/>"
+                + "<path d='M36 34c-2 14 8 26 24 28l3-8-11-5-5 4c-4-3-7-6-9-10l4-5-5-11z' fill='#fff'/></svg>";
+        String x = svgOpen
+                + "<path d='M29 25l42 50' stroke='#fff' stroke-width='11'/>"
+                + "<path d='M71 25L29 75' stroke='#fff' stroke-width='8'/></svg>";
+        String tiktok = svgOpen
+                + "<path d='M58 82V17c2 13 10 20 24 22' fill='none' stroke='#25F4EE' stroke-width='10' stroke-linecap='round' transform='translate(-3,-2)'/>"
+                + "<path d='M58 82V17c2 13 10 20 24 22' fill='none' stroke='#FE2C55' stroke-width='10' stroke-linecap='round' transform='translate(3,2)'/>"
+                + "<path d='M58 82V17c2 13 10 20 24 22' fill='none' stroke='#fff' stroke-width='10' stroke-linecap='round'/>"
+                + "<ellipse cx='40' cy='80' rx='17' ry='13' fill='#fff' transform='rotate(-18 40 80)'/></svg>";
+        String telegram = svgOpen
+                + "<circle cx='50' cy='50' r='44' fill='#26A5E4'/>"
+                + "<path d='M82 24L18 48l21 9 5 23 11-15 15 11z' fill='#fff'/>"
+                + "<path d='M39 57L82 24 55 65l-11 15z' fill='#BFE3F7'/></svg>";
         String html = "<!doctype html><html><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>body{font-family:sans-serif;background:#0a1f1c;"
                 + "color:#f2f7f5;margin:0;padding:20px 16px}"
                 + "h1{font-size:18px;margin:0 0 4px}p{color:#9db8b2;"
                 + "font-size:13px;margin:0 0 16px}"
-                + "a{display:block;background:#122422;border:1px solid #1f4a42;"
-                + "border-radius:14px;color:#f2f7f5;text-decoration:none;"
-                + "padding:13px 16px;margin:8px 0;font-size:15px}"
-                + "b{color:#2ee6c8}</style></head><body>"
+                + "a{display:flex;align-items:center;gap:14px;"
+                + "background:linear-gradient(135deg,#16302c,#0b1f1c);"
+                + "border:1px solid #2a4a44;border-radius:18px;color:#f2f7f5;"
+                + "text-decoration:none;padding:11px 16px;margin:8px 0;"
+                + "font-size:15px;font-weight:bold}"
+                + "svg{flex:none}</style></head><body>"
                 + "<h1>" + name + "</h1>"
                 + "<p>Akses cepat — cookie &amp; sesi clone ini terpisah.</p>"
-                + "<a href='https://www.google.com'><b>Google</b></a>"
-                + "<a href='https://www.youtube.com'><b>YouTube</b></a>"
-                + "<a href='https://www.facebook.com'><b>Facebook</b></a>"
-                + "<a href='https://www.instagram.com'><b>Instagram</b></a>"
-                + "<a href='https://web.whatsapp.com'><b>WhatsApp Web</b></a>"
-                + "<a href='https://x.com'><b>X</b></a>"
-                + "<a href='https://www.tiktok.com'><b>TikTok</b></a>"
-                + "<a href='https://web.telegram.org'><b>Telegram</b></a>"
+                + "<a href='https://www.google.com'>" + google + "Google</a>"
+                + "<a href='https://www.youtube.com'>" + youtube + "YouTube</a>"
+                + "<a href='https://www.facebook.com'>" + facebook + "Facebook</a>"
+                + "<a href='https://www.instagram.com'>" + instagram + "Instagram</a>"
+                + "<a href='https://web.whatsapp.com'>" + whatsapp + "WhatsApp Web</a>"
+                + "<a href='https://x.com'>" + x + "X</a>"
+                + "<a href='https://www.tiktok.com'>" + tiktok + "TikTok</a>"
+                + "<a href='https://web.telegram.org'>" + telegram + "Telegram</a>"
                 + "</body></html>";
         webView.loadDataWithBaseURL("https://jettclone.local/", html,
                 "text/html", "utf-8", null);
@@ -694,222 +790,55 @@ public abstract class FloatingCloneService extends Service {
         webView.loadUrl(BaseCloneActivity.normalizeUrl(input));
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private void setupWebView() {
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
-        s.setSupportZoom(true);
-        s.setBuiltInZoomControls(true);
-        s.setDisplayZoomControls(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        // Pengerasan keamanan v2.1.1: HTTPS wajib (lihat manifest +
-        // network_security_config), konten campuran ditolak, Safe
-        // Browsing aktif, WebView tidak boleh membaca berkas lokal
-        // atau content provider, geolokasi mati, dan aplikasi tidak
-        // menyimpan password/formulir (sesi cukup lewat cookie clone).
-        // Unggah berkas tetap jalan: pemilih berkas memakai intent
-        // eksternal, bukan akses berkas dari WebView.
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            s.setSafeBrowsingEnabled(true);
-        }
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setAllowFileAccessFromFileURLs(false);
-        s.setAllowUniversalAccessFromFileURLs(false);
-        s.setGeolocationEnabled(false);
-        s.setSavePassword(false);
-        s.setSaveFormData(false);
-        // Pengaturan per clone ikut diterapkan di jendela ngambang.
-        if (settings.uaPreset > 0
-                && settings.uaPreset < Fingerprint.UA_VALUES.length
-                && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
-            s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
-        } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.1.1");
-        }
-        try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setScrollbarFadingEnabled(true);
+    // ---------------- CloneBrowser.Host ----------------
 
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, true);
-
-        final String inject = Fingerprint.injectionScript(settings, cloneIndex());
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view,
-                                                    WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme();
-                if (scheme == null) return false;
-                if (scheme.equals("http")) {
-                    view.loadUrl(BaseCloneActivity.upgradeHttps(
-                            uri.toString()));
-                    return true;
-                }
-                if (scheme.equals("https")
-                        || scheme.equals("about") || scheme.equals("data")
-                        || scheme.equals("blob")) {
-                    return false;
-                }
-                try {
-                    Intent intent;
-                    if (scheme.equals("intent")) {
-                        intent = Intent.parseUri(uri.toString(),
-                                Intent.URI_INTENT_SCHEME);
-                    } else {
-                        intent = new Intent(Intent.ACTION_VIEW, uri);
-                    }
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(intent);
-                } catch (Exception e) {
-                    toast("Tidak ada aplikasi untuk membuka tautan ini");
-                }
-                return true;
-            }
-
-            @Override
-            public WebResourceResponse shouldInterceptRequest(
-                    WebView view, WebResourceRequest request) {
-                if (settings.adBlock && request.getUrl() != null
-                        && Fingerprint.isAdDomain(request.getUrl().getHost())) {
-                    return new WebResourceResponse("text/plain", "utf-8",
-                            new ByteArrayInputStream(new byte[0]));
-                }
-                return super.shouldInterceptRequest(view, request);
-            }
-
-            @Override
-            public void onPageStarted(WebView view, String url,
-                                      android.graphics.Bitmap favicon) {
-                super.onPageStarted(view, url, favicon);
-                view.evaluateJavascript(inject, null);
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                view.evaluateJavascript(inject, null);
-                if (progress != null) progress.setVisibility(View.GONE);
-                if (url != null && (url.startsWith("http://")
-                        || url.startsWith("https://"))) {
-                    if (addressBar != null && !addressBar.hasFocus()) {
-                        addressBar.setText(url);
-                    }
-                    CloneStore.writeLastUrl(FloatingCloneService.this,
-                            cloneIndex(), url);
-                }
-                CookieManager.getInstance().flush();
-            }
-
-            @Override
-            public void onReceivedError(WebView view,
-                                        WebResourceRequest request,
-                                        WebResourceError error) {
-                super.onReceivedError(view, request, error);
-                if (request.isForMainFrame()) {
-                    if (progress != null) progress.setVisibility(View.GONE);
-                    if (error.getDescription() != null
-                            && error.getDescription().toString()
-                            .contains("CLEARTEXT")) {
-                        toast("Situs ini hanya menyediakan HTTP tidak "
-                                + "terenkripsi. Demi keamanan JettClone "
-                                + "hanya membuka HTTPS, jadi situs ini "
-                                + "tidak dibuka.");
-                    } else if (error.getErrorCode()
-                            == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE) {
-                        toast("Koneksi aman (HTTPS) ke situs ini gagal. "
-                                + "Situs mungkin hanya mendukung HTTP "
-                                + "tidak terenkripsi, yang tidak dibuka "
-                                + "JettClone demi keamanan.");
-                    } else {
-                        toast("Gagal memuat halaman. Cek koneksi lalu "
-                                + "coba lagi.");
-                    }
-                }
-            }
-            @Override
-            public void onReceivedSslError(WebView view,
-                                           SslErrorHandler handler,
-                                           SslError error) {
-                // Sertifikat tidak valid = batalkan selalu, tidak
-                // pernah proceed. Ini yang melindungi login dari
-                // penyadapan di jaringan.
-                handler.cancel();
-                toast("Sertifikat keamanan situs ini tidak valid, "
-                        + "halaman dibatalkan demi keamanan.");
-            }
-
-        });
-
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView view, int newProgress) {
-                if (progress == null) return;
-                progress.setProgress(newProgress);
-                progress.setVisibility(newProgress >= 100
-                        ? View.GONE : View.VISIBLE);
-            }
-
-            // Dialog JS harus memakai window overlay; dialog bawaan
-            // dengan konteks service bisa crash (BadTokenException).
-            @Override
-            public boolean onJsAlert(WebView view, String url, String message,
-                                     final android.webkit.JsResult result) {
-                showJsDialog(message, null, result, null);
-                return true;
-            }
-
-            @Override
-            public boolean onJsConfirm(WebView view, String url, String message,
-                                       final android.webkit.JsResult result) {
-                showJsDialog(message, null, result, result);
-                return true;
-            }
-
-            @Override
-            public boolean onJsPrompt(WebView view, String url, String message,
-                                      String defaultValue,
-                                      final android.webkit.JsPromptResult result) {
-                showJsDialog(message, defaultValue, result, result);
-                return true;
-            }
-
-            @Override
-            public boolean onShowFileChooser(WebView view,
-                                             ValueCallback<Uri[]> callback,
-                                             FileChooserParams params) {
-                // Pemilih berkas butuh activity; arahkan ke layar penuh.
-                if (callback != null) callback.onReceiveValue(null);
-                toast("Unggah berkas: buka clone layar penuh (tombol ⛶)");
-                return true;
-            }
-        });
-
-        webView.setDownloadListener(new DownloadListener() {
-            @Override
-            public void onDownloadStart(String url, String userAgent,
-                                        String contentDisposition,
-                                        String mimeType, long contentLength) {
-                try {
-                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i);
-                } catch (Exception e) {
-                    toast("Unduhan tidak bisa dibuka");
-                }
-            }
-        });
+    @Override
+    public void onProgress(int newProgress) {
+        if (progress == null) return;
+        progress.setProgress(newProgress);
+        progress.setVisibility(newProgress >= 100
+                ? View.GONE : View.VISIBLE);
     }
 
-    private void showJsDialog(String message, String defaultValue,
+    @Override
+    public void onTitle(String title) {
+        // Header jendela tetap nama clone.
+    }
+
+    @Override
+    public void onWebNavigation() {
+    }
+
+    @Override
+    public void onPageFinished(String url) {
+        if (progress != null) progress.setVisibility(View.GONE);
+        if (url != null && (url.startsWith("http://")
+                || url.startsWith("https://"))
+                && !url.startsWith("https://jettclone.local")
+                && addressBar != null && !addressBar.hasFocus()) {
+            addressBar.setText(url);
+        }
+    }
+
+    @Override
+    public boolean showFileChooser(ValueCallback<Uri[]> callback,
+                                   WebChromeClient.FileChooserParams params) {
+        // Pemilih berkas butuh activity; arahkan ke layar penuh.
+        toast("Unggah berkas: buka clone layar penuh (tombol ⛶)");
+        return false;
+    }
+
+    @Override
+    public void openExternal(Intent intent) {
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            toast("Tidak ada aplikasi untuk membuka tautan ini");
+        }
+    }
+
+    public void showJsDialog(String message, String defaultValue,
                               final android.webkit.JsResult positive,
                               final android.webkit.JsResult negative) {
         try {
@@ -953,7 +882,7 @@ public abstract class FloatingCloneService extends Service {
         }
     }
 
-    private void toast(String msg) {
+    public void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 }

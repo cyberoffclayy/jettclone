@@ -86,7 +86,18 @@ final class Floating {
      */
     static void launch(final Activity act, final int clone, final String url,
                        final Runnable afterLaunch) {
+        launch(act, clone, url, afterLaunch, null);
+    }
+
+    /**
+     * onAbort dijalankan bila jendela TIDAK jadi dibuka (izin belum
+     * ada, peringatan RAM dibatalkan, service gagal start) agar
+     * pemanggil bisa membatalkan persiapan pemindahan WebView.
+     */
+    static void launch(final Activity act, final int clone, final String url,
+                       final Runnable afterLaunch, final Runnable onAbort) {
         if (!canOverlay(act)) {
+            if (onAbort != null) onAbort.run();
             explainOverlayPermission(act, clone);
             return;
         }
@@ -113,16 +124,34 @@ final class Floating {
                             + "Tetap buka " + CloneStore.readName(act, clone)
                             + " sebagai jendela ngambang?")
                     .setPositiveButton("Tetap buka", (d, w) ->
-                            start(act, clone, url, afterLaunch))
-                    .setNegativeButton("Batal", null)
+                            start(act, clone, url, afterLaunch, onAbort))
+                    .setNegativeButton("Batal", (d, w) -> {
+                        if (onAbort != null) onAbort.run();
+                    })
                     .show();
             return;
         }
-        start(act, clone, url, afterLaunch);
+        start(act, clone, url, afterLaunch, onAbort);
+    }
+
+    /**
+     * Clone sedang ngambang dan pengguna menekan Buka di beranda:
+     * perbesar jendela yang ada ke layar penuh (WebView yang sama,
+     * tanpa reload), jangan buat WebView kedua.
+     */
+    static void expand(Context ctx, int clone) {
+        try {
+            Intent i = new Intent(ctx, SERVICES[clone - 1]);
+            i.setAction(FloatingCloneService.ACTION_EXPAND);
+            ctx.startForegroundService(i);
+        } catch (Exception e) {
+            Toast.makeText(ctx, "Clone gagal dibuka: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private static void start(Activity act, int clone, String url,
-                              Runnable afterLaunch) {
+                              Runnable afterLaunch, Runnable onAbort) {
         try {
             Intent i = new Intent(act, SERVICES[clone - 1]);
             if (url != null && (url.startsWith("http://")
@@ -135,6 +164,7 @@ final class Floating {
                     Toast.LENGTH_LONG).show();
             if (afterLaunch != null) afterLaunch.run();
         } catch (Exception e) {
+            if (onAbort != null) onAbort.run();
             Toast.makeText(act, "Jendela ngambang gagal dibuka: "
                     + e.getMessage(), Toast.LENGTH_LONG).show();
         }

@@ -28,6 +28,8 @@ final class LogoView extends View {
     private final RectF rect = new RectF();
     private LinearGradient igShader;
     private float igShaderKey = -1f;
+    private LinearGradient jettShader;
+    private float jettShaderKey = -1f;
 
     private RectF rect(float l, float t, float r, float b) {
         rect.set(l, t, r, b);
@@ -60,55 +62,68 @@ final class LogoView extends View {
         }
     }
 
+    /**
+     * Logo B pilihan Rohan: dua jendela clone tumpang tindih di atas
+     * latar gradasi gelap teal membulat. Proporsi persis konsep
+     * (viewBox 100): rect belakang x24 y24 42x42 rx12 garis #2dd4bf,
+     * rect depan x38 y38 42x42 rx12 isian teal transparan garis
+     * #99f6e4, ketebalan garis 7.
+     */
     private void drawJett(Canvas cv, float cx, float cy, float s) {
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        // J berlapis: lapisan belakang redup, depan mint terang + titik.
-        p.setColor(0x662EE6C8);
-        p.setStrokeWidth(s * 0.09f);
-        Path back = path; back.reset();
-        back.moveTo(cx + s * 0.30f, cy - s * 0.28f);
-        back.lineTo(cx + s * 0.30f, cy + s * 0.16f);
-        back.arcTo(rect(cx - s * 0.22f, cy - s * 0.10f,
-                cx + s * 0.30f, cy + s * 0.42f), 0, 180);
-        cv.drawPath(back, p);
-        p.setColor(Ui.ACCENT);
-        p.setStrokeWidth(s * 0.115f);
-        Path front = path; front.reset();
-        front.moveTo(cx + s * 0.14f, cy - s * 0.38f);
-        front.lineTo(cx + s * 0.14f, cy + s * 0.10f);
-        front.arcTo(rect(cx - s * 0.34f, cy - s * 0.14f,
-                cx + s * 0.14f, cy + s * 0.34f), 0, 180);
-        cv.drawPath(front, p);
+        float u = s / 100f;
+        float ox = cx - s / 2f, oy = cy - s / 2f;
+        if (jettShader == null || jettShaderKey != s) {
+            jettShaderKey = s;
+            jettShader = new LinearGradient(ox, oy, ox + s, oy + s,
+                    0xFF0A2E35, 0xFF04141A, Shader.TileMode.CLAMP);
+        }
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFFF0D79A);
-        cv.drawCircle(cx + s * 0.30f, cy - s * 0.40f, s * 0.075f, p);
+        p.setShader(jettShader);
+        cv.drawRoundRect(rect(ox, oy, ox + s, oy + s),
+                24f * u, 24f * u, p);
+        p.setShader(null);
+        // Jendela belakang.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(7f * u);
+        p.setColor(0xFF2DD4BF);
+        cv.drawRoundRect(rect(ox + 24f * u, oy + 24f * u,
+                ox + 66f * u, oy + 66f * u), 12f * u, 12f * u, p);
+        // Jendela depan: isian teal transparan + garis terang.
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x2E2DD4BF);
+        cv.drawRoundRect(rect(ox + 38f * u, oy + 38f * u,
+                ox + 80f * u, oy + 80f * u), 12f * u, 12f * u, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setColor(0xFF99F6E4);
+        cv.drawRoundRect(rect(ox + 38f * u, oy + 38f * u,
+                ox + 80f * u, oy + 80f * u), 12f * u, 12f * u, p);
     }
 
     private void drawGoogle(Canvas cv, float cx, float cy, float s) {
-        // G empat warna resmi: merah atas, kuning kiri, hijau bawah,
-        // biru kanan + palang horizontal ke tengah.
-        float r = s * 0.335f;
+        // G empat warna: merah atas, kuning kiri, hijau bawah, biru
+        // kanan + palang horizontal ke tengah. Segmen bertemu rapi
+        // tanpa celah/tumpang tindih, glyph besar memenuhi tile.
+        float r = s * 0.345f;
         RectF box = rect(cx - r, cy - r, cx + r, cy + r);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(s * 0.165f);
+        p.setStrokeWidth(s * 0.17f);
         p.setStrokeCap(Paint.Cap.BUTT);
-        p.setColor(0xFFEA4335); cv.drawArc(box, 192, 118, false, p); // merah: kiri-atas -> kanan-atas
-        p.setColor(0xFF4285F4); cv.drawArc(box, -50, 92, false, p);  // biru: kanan-atas -> kanan-bawah
-        p.setColor(0xFF34A853); cv.drawArc(box, 42, 82, false, p);   // hijau: kanan-bawah -> kiri-bawah
-        p.setColor(0xFFFBBC05); cv.drawArc(box, 124, 68, false, p);  // kuning: kiri-bawah -> kiri-atas
-        // Palang biru dari tengah ke kanan, setinggi garis tengah.
+        p.setColor(0xFFEA4335); cv.drawArc(box, 195, 120, false, p);
+        p.setColor(0xFF4285F4); cv.drawArc(box, -45, 90, false, p);
+        p.setColor(0xFF34A853); cv.drawArc(box, 45, 80, false, p);
+        p.setColor(0xFFFBBC05); cv.drawArc(box, 125, 70, false, p);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF4285F4);
-        float barH = s * 0.078f;
-        cv.drawRect(cx + s * 0.015f, cy - barH, cx + r + s * 0.082f, cy + barH, p);
+        float barH = s * 0.085f;
+        cv.drawRect(cx - s * 0.01f, cy - barH, cx + r + s * 0.085f,
+                cy + barH, p);
     }
 
     private void drawYouTube(Canvas cv, float cx, float cy, float s) {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFFF0000);
-        cv.drawRoundRect(rect(cx - s * 0.43f, cy - s * 0.305f,
-                cx + s * 0.43f, cy + s * 0.305f), s * 0.15f, s * 0.15f, p);
+        cv.drawRoundRect(rect(cx - s * 0.44f, cy - s * 0.315f,
+                cx + s * 0.44f, cy + s * 0.315f), s * 0.16f, s * 0.16f, p);
         p.setColor(Color.WHITE);
         Path tri = path; tri.reset();
         tri.moveTo(cx - s * 0.10f, cy - s * 0.155f);
@@ -124,9 +139,9 @@ final class LogoView extends View {
         cv.drawCircle(cx, cy, s * 0.44f, p);
         p.setColor(Color.WHITE);
         p.setTypeface(Typeface.DEFAULT_BOLD);
-        p.setTextSize(s * 0.68f);
+        p.setTextSize(s * 0.76f);
         p.setTextAlign(Paint.Align.CENTER);
-        cv.drawText("f", cx + s * 0.045f, cy + s * 0.355f, p);
+        cv.drawText("f", cx + s * 0.05f, cy + s * 0.40f, p);
     }
 
     private void drawInstagram(Canvas cv, float cx, float cy, float s) {
@@ -195,26 +210,22 @@ final class LogoView extends View {
     }
 
     private void drawX(Canvas cv, float cx, float cy, float s) {
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF111111);
-        cv.drawCircle(cx, cy, s * 0.44f, p);
+        // Glyph X putih tegas langsung di tile gelap seragam.
         p.setColor(Color.WHITE);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.BUTT);
-        p.setStrokeWidth(s * 0.095f);
-        cv.drawLine(cx - s * 0.165f, cy - s * 0.20f,
-                cx + s * 0.165f, cy + s * 0.20f, p);
-        p.setStrokeWidth(s * 0.07f);
-        cv.drawLine(cx + s * 0.165f, cy - s * 0.20f,
-                cx - s * 0.165f, cy + s * 0.20f, p);
+        p.setStrokeWidth(s * 0.115f);
+        cv.drawLine(cx - s * 0.21f, cy - s * 0.25f,
+                cx + s * 0.21f, cy + s * 0.25f, p);
+        p.setStrokeWidth(s * 0.082f);
+        cv.drawLine(cx + s * 0.21f, cy - s * 0.25f,
+                cx - s * 0.21f, cy + s * 0.25f, p);
     }
 
     private void drawTikTok(Canvas cv, float cx, float cy, float s) {
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF111111);
-        cv.drawCircle(cx, cy, s * 0.44f, p);
         // Not musik besar digambar path: kepala not + tangkai + kait,
-        // tiga lapis offset cyan/merah/putih khas TikTok.
+        // tiga lapis offset cyan/merah/putih khas TikTok, langsung di
+        // tile gelap seragam agar offset warnanya terbaca.
         drawNote(cv, cx - s * 0.038f, cy - s * 0.022f, s, 0xFF25F4EE);
         drawNote(cv, cx + s * 0.038f, cy + s * 0.022f, s, 0xFFFE2C55);
         drawNote(cv, cx, cy, s, Color.WHITE);
@@ -224,19 +235,19 @@ final class LogoView extends View {
         p.setColor(color);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(s * 0.088f);
+        p.setStrokeWidth(s * 0.10f);
         Path stem = path; stem.reset();
-        stem.moveTo(cx + s * 0.085f, cy + s * 0.145f);
-        stem.lineTo(cx + s * 0.085f, cy - s * 0.27f);
-        stem.quadTo(cx + s * 0.10f, cy - s * 0.10f,
-                cx + s * 0.255f, cy - s * 0.075f);
+        stem.moveTo(cx + s * 0.09f, cy + s * 0.16f);
+        stem.lineTo(cx + s * 0.09f, cy - s * 0.33f);
+        stem.quadTo(cx + s * 0.11f, cy - s * 0.12f,
+                cx + s * 0.30f, cy - s * 0.09f);
         cv.drawPath(stem, p);
         // Kepala not: elips miring di kiri-bawah tangkai.
         p.setStyle(Paint.Style.FILL);
         cv.save();
         cv.rotate(-18, cx - s * 0.045f, cy + s * 0.17f);
-        cv.drawOval(rect(cx - s * 0.175f, cy + s * 0.085f,
-                cx + s * 0.085f, cy + s * 0.255f), p);
+        cv.drawOval(rect(cx - s * 0.21f, cy + s * 0.09f,
+                cx + s * 0.09f, cy + s * 0.30f), p);
         cv.restore();
     }
 
@@ -244,15 +255,25 @@ final class LogoView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF26A5E4);
         cv.drawCircle(cx, cy, s * 0.44f, p);
+        // Pesawat kertas putih, pas di tengah lingkaran.
         p.setColor(Color.WHITE);
         Path plane = path; plane.reset();
-        plane.moveTo(cx + s * 0.30f, cy - s * 0.24f);
-        plane.lineTo(cx - s * 0.30f, cy - s * 0.02f);
-        plane.lineTo(cx - s * 0.10f, cy + s * 0.06f);
-        plane.lineTo(cx - s * 0.05f, cy + s * 0.28f);
-        plane.lineTo(cx + s * 0.04f, cy + s * 0.14f);
-        plane.lineTo(cx + s * 0.18f, cy + s * 0.24f);
+        plane.moveTo(cx + s * 0.32f, cy - s * 0.26f);
+        plane.lineTo(cx - s * 0.32f, cy - s * 0.02f);
+        plane.lineTo(cx - s * 0.11f, cy + s * 0.07f);
+        plane.lineTo(cx - s * 0.06f, cy + s * 0.30f);
+        plane.lineTo(cx + s * 0.05f, cy + s * 0.15f);
+        plane.lineTo(cx + s * 0.20f, cy + s * 0.26f);
         plane.close();
         cv.drawPath(plane, p);
+        // Lipatan pesawat: segitiga biru muda di tengah.
+        p.setColor(0xFFBFE3F7);
+        Path fold = path; fold.reset();
+        fold.moveTo(cx - s * 0.11f, cy + s * 0.07f);
+        fold.lineTo(cx + s * 0.32f, cy - s * 0.26f);
+        fold.lineTo(cx + s * 0.05f, cy + s * 0.15f);
+        fold.lineTo(cx - s * 0.06f, cy + s * 0.30f);
+        fold.close();
+        cv.drawPath(fold, p);
     }
 }

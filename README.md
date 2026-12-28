@@ -1,4 +1,4 @@
-# JettClone v2.1.1
+# JettClone v2.1.2
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,7 +17,19 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Fitur v2.1.1
+## Fitur v2.1.2
+
+Baru di v2.1.2: **pindah ke jendela ngambang tanpa reload** — WebView
+yang sama dipertahankan hidup dan dipindah dari layar penuh ke
+jendela ngambang (dan sebaliknya lewat tombol ⛶), jadi video yang
+sedang diputar, formulir, dan posisi scroll tidak me-reset. Bubble
+juga tidak menghancurkan WebView. **Logo baru (logo B)**: dua jendela
+clone tumpang tindih di latar gradasi gelap teal, dipakai di ikon
+launcher, header, dan bubble. **Logo situs akses cepat** (Google,
+YouTube, Facebook, Instagram, WhatsApp, X, TikTok, Telegram) kini
+tile seragam gelap teal dengan glyph besar di tengah, digambar lokal
+tanpa unduhan internet, di beranda clone dan akses cepat jendela
+ngambang.
 
 Baru di v2.1.1: **pengerasan keamanan** (lihat bagian Keamanan) dan
 **optimasi kelancaran 60fps**: animasi berbasis vsync dengan
@@ -56,7 +68,7 @@ Cara pakai:
 4. **Geser header** jendela untuk memindah, **pegangan ⤡** di pojok
    kanan bawah untuk mengubah ukuran. Posisi dan ukuran terakhir
    diingat per clone.
-5. Tombol **—** mengecilkan jendela jadi **bubble** lingkaran logo J
+5. Tombol **—** mengecilkan jendela jadi **bubble** lingkaran logo dua jendela clone
    + nomor clone (bisa digeser; ketuk untuk membuka lagi). Tombol
    **⛶** membuka clone layar penuh dan menutup jendela ngambang.
    Tombol **✕** menutup jendela clone itu saja. Jendela juga bisa
@@ -204,5 +216,5 @@ Atau push ke GitHub: workflow **Build JettClone APK** di
 `.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
 sebagai artifact bernama `JettClone`.
 
-Package: `io.github.cyberoffclayy.jettclone` • versionCode 7 • versionName 2.1.1
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 8 • versionName 2.1.2
 • Android 9+ (minSdk 28).

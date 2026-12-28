@@ -409,6 +409,13 @@ public class MainActivity extends Activity {
     }
 
     void openClone(int clone, String mode) {
+        if (mode == null && Floating.isRunning(this, clone)) {
+            // Clone sedang ngambang: perbesar jendela yang ada.
+            // WebView yang sama pindah ke layar penuh tanpa reload,
+            // tidak ada WebView kedua untuk clone yang sama.
+            Floating.expand(this, clone);
+            return;
+        }
         Intent i = new Intent(this, CLONE_ACTIVITIES[clone - 1]);
         if (mode != null) i.putExtra("mode", mode);
         startActivity(i);
@@ -425,7 +432,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
         page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.1.1. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.1.2. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -540,7 +547,7 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.1.1",
+        page.addView(emptyCard("Tentang JettClone v2.1.2",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
                         + "Baru: jendela ngambang per clone di atas aplikasi "
                         + "lain (menu ⋮ > Jendela ngambang) — dua clone atau "
