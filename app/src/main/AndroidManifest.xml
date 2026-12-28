@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".JettCloneApp"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="JettClone"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.JettClone"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".Clone1Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 1"
+            android:launchMode="singleTask"
+            android:process=":clone1"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone1"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone2Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 2"
+            android:launchMode="singleTask"
+            android:process=":clone2"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone2"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone3Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 3"
+            android:launchMode="singleTask"
+            android:process=":clone3"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone3"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone4Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 4"
+            android:launchMode="singleTask"
+            android:process=":clone4"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone4"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone5Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 5"
+            android:launchMode="singleTask"
+            android:process=":clone5"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone5"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone6Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 6"
+            android:launchMode="singleTask"
+            android:process=":clone6"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone6"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone7Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 7"
+            android:launchMode="singleTask"
+            android:process=":clone7"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone7"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+        <activity
+            android:name=".Clone8Activity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="JettClone 8"
+            android:launchMode="singleTask"
+            android:process=":clone8"
+            android:taskAffinity="io.github.cyberoffclayy.jettclone.clone8"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+
+    </application>
+</manifest>

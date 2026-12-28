@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dua jendela browser bertumpuk: simbol clone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1E7A70"
+        android:pathData="M38,26 h34 a8,8 0 0 1 8,8 v34 a8,8 0 0 1 -8,8 h-34 a8,8 0 0 1 -8,-8 v-34 a8,8 0 0 1 8,-8 z" />
+    <path
+        android:fillColor="#2EC4B6"
+        android:pathData="M28,36 h34 a8,8 0 0 1 8,8 v34 a8,8 0 0 1 -8,8 h-34 a8,8 0 0 1 -8,-8 v-34 a8,8 0 0 1 8,-8 z" />
+    <path
+        android:fillColor="#101418"
+        android:pathData="M20,44 h50 v6 h-50 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,40.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,40.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>
