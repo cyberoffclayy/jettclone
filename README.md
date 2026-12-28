@@ -1,4 +1,4 @@
-# JettClone v2.1.2
+# JettClone v2.1.3
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -16,6 +16,13 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 `WebView.setDataDirectorySuffix("cloneN")`, sehingga data WebView tiap clone
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
+
+## Fitur v2.1.3
+
+Baru di v2.1.3: **perbaikan kompatibilitas instal** — ikon launcher kini
+punya fallback PNG semua densitas selain adaptive icon, dan elemen
+`monochrome` (Android 13) dihapus dari adaptive icon agar penginstal
+OEM lama tidak tersandung. Fitur lain sama dengan v2.1.2.
 
 ## Fitur v2.1.2
 
@@ -216,5 +223,5 @@ Atau push ke GitHub: workflow **Build JettClone APK** di
 `.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
 sebagai artifact bernama `JettClone`.
 
-Package: `io.github.cyberoffclayy.jettclone` • versionCode 8 • versionName 2.1.2
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 9 • versionName 2.1.3
 • Android 9+ (minSdk 28).
