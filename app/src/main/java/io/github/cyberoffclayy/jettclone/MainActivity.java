@@ -125,6 +125,9 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setScrollbarFadingEnabled(true);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout page = Ui.col(this);
         page.setGravity(Gravity.TOP | Gravity.START);
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 16));
@@ -139,6 +142,9 @@ public class MainActivity extends Activity {
         else if (t == 2) buildCookieManager(page);
         else buildGlobalSettings(page);
         buildNav();
+        // Fade masuk ringan tiap ganti tab / kembali ke beranda.
+        page.setAlpha(0f);
+        page.animate().alpha(1f).setDuration(170).start();
     }
 
     private void buildNav() {
@@ -363,6 +369,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, CLONE_ACTIVITIES[clone - 1]);
         if (mode != null) i.putExtra("mode", mode);
         startActivity(i);
+        overridePendingTransition(R.anim.jett_enter, R.anim.jett_exit);
     }
 
     // ---------------- Proxy & IP (menyusul) ----------------
@@ -375,7 +382,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, Ui.dp(this, 8), 0, 0);
         page.addView(sub, Ui.matchWrap());
         page.addView(emptyCard("Proxy per clone menyusul",
-                "Fitur ini belum aktif di JettClone v2.0.1. Semua clone saat ini "
+                "Fitur ini belum aktif di JettClone v2.0.2. Semua clone saat ini "
                         + "berjalan Direct memakai IP perangkat.\n\n"
                         + "Nanti di sini kamu bisa menambahkan proxy SOCKS5/HTTP "
                         + "milikmu sendiri dan memasangnya per clone."));
@@ -490,7 +497,7 @@ public class MainActivity extends Activity {
         });
         page.addView(clear, cp);
 
-        page.addView(emptyCard("Tentang JettClone v2.0.1",
+        page.addView(emptyCard("Tentang JettClone v2.0.2",
                 "8 browser clone dengan cookie & sesi terpisah per clone.\n"
                         + "Proxy per clone menyusul di versi berikutnya.\n"
                         + "Package: io.github.cyberoffclayy.jettclone"));

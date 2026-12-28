@@ -235,6 +235,7 @@ public abstract class BaseCloneActivity extends Activity {
         Intent i = new Intent(this, MainActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);
+        overridePendingTransition(R.anim.jett_enter_back, R.anim.jett_exit_back);
         finish();
     }
 
@@ -271,15 +272,10 @@ public abstract class BaseCloneActivity extends Activity {
 
     // ---------------- Browser ----------------
 
-    @SuppressLint("SetJavaScriptEnabled")
     private void startBrowser() {
-        webView = new WebView(this);
-        webView.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        setupWebView();
-        container.addView(webView);
+        // Beranda native dulu; WebView dibuat malas (lazy) saat pertama
+        // dibutuhkan agar transisi membuka clone tidak tersendat
+        // inisialisasi WebView di UI thread.
         homeView = buildHomeView();
         container.addView(homeView);
 
@@ -288,11 +284,25 @@ public abstract class BaseCloneActivity extends Activity {
                 && (last.startsWith("http://") || last.startsWith("https://"))) {
             showingHome = false;
             homeView.setVisibility(View.GONE);
-            webView.loadUrl(last);
+            ensureWebView().loadUrl(last);
         } else {
             showHome();
         }
         handlePendingMode();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView ensureWebView() {
+        if (webView == null) {
+            webView = new WebView(this);
+            webView.setLayoutParams(new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            setupWebView();
+            container.addView(webView, 0);
+        }
+        return webView;
     }
 
     private void handlePendingMode() {
@@ -324,7 +334,7 @@ public abstract class BaseCloneActivity extends Activity {
                 && Fingerprint.UA_VALUES[settings.uaPreset] != null) {
             s.setUserAgentString(Fingerprint.UA_VALUES[settings.uaPreset]);
         } else {
-            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.0");
+            s.setUserAgentString(s.getUserAgentString() + " JettClone/2.0.2");
         }
         try { s.setOffscreenPreRaster(true); } catch (Exception ignored) {}
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -454,6 +464,9 @@ public abstract class BaseCloneActivity extends Activity {
     private View buildHomeView() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackground(Ui.bgGradient());
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setScrollbarFadingEnabled(true);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout page = Ui.col(this);
         page.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 20));
         scroll.addView(page, new FrameLayout.LayoutParams(
@@ -503,7 +516,7 @@ public abstract class BaseCloneActivity extends Activity {
                             ? 0xFF16181D : Color.WHITE, 999, this));
             LogoView logo = new LogoView(this, kinds[i]);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER);
+                    Ui.dp(this, 47), Ui.dp(this, 47), Gravity.CENTER);
             tile.addView(logo, lp);
             item.addView(tile, Ui.lp(Ui.dp(this, 58), Ui.dp(this, 58)));
             TextView name = Ui.text(this, names[i], 11, Ui.TEXT, false);
@@ -552,7 +565,11 @@ public abstract class BaseCloneActivity extends Activity {
         showingHome = true;
         titleView.setText(CloneStore.readName(this, cloneIndex()));
         addressBar.setText("");
-        if (homeView != null) homeView.setVisibility(View.VISIBLE);
+        if (homeView != null) {
+            homeView.setVisibility(View.VISIBLE);
+            homeView.setAlpha(0f);
+            homeView.animate().alpha(1f).setDuration(160).start();
+        }
         if (webView != null) webView.stopLoading();
         progress.setVisibility(View.GONE);
     }
@@ -560,12 +577,12 @@ public abstract class BaseCloneActivity extends Activity {
     private void loadUrl(String url) {
         showingHome = false;
         if (homeView != null) homeView.setVisibility(View.GONE);
-        if (webView != null) webView.loadUrl(url);
+        ensureWebView().loadUrl(url);
     }
 
     private void goFromAddressBar() {
         String input = addressBar.getText().toString().trim();
-        if (input.isEmpty() || webView == null) return;
+        if (input.isEmpty()) return;
         hideKeyboard();
         loadUrl(normalizeUrl(input));
     }
@@ -637,7 +654,7 @@ public abstract class BaseCloneActivity extends Activity {
                 + "+document.cookie+'</b><br><br>localStorage:<br><b>jettclone_visits='"
                 + "+localStorage.getItem('jettclone_visits')+'</b>';"
                 + "</script></body></html>";
-        webView.loadDataWithBaseURL("https://jettclone.local/", html,
+        ensureWebView().loadDataWithBaseURL("https://jettclone.local/", html,
                 "text/html", "utf-8", null);
     }
 

@@ -8,7 +8,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Switch;
@@ -55,13 +57,38 @@ final class Ui {
         return g;
     }
 
-    /** Ripple halus untuk efek sentuhan yang smooth. */
-    static void ripple(View v, Context c, float radiusDp) {
+    /**
+     * Ripple + animasi tekan halus (scale 0.97) untuk efek sentuhan
+     * yang smooth. Animasi ringan berbasis properti, aman di HP kentang.
+     */
+    static void ripple(final View v, Context c, float radiusDp) {
         GradientDrawable mask = rounded(Color.WHITE, radiusDp, c);
         RippleDrawable r = new RippleDrawable(
                 ColorStateList.valueOf(0x332EE6C8), null, mask);
         v.setForeground(r);
         v.setClickable(true);
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View view, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        view.animate().scaleX(0.97f).scaleY(0.97f)
+                                .setDuration(90)
+                                .setInterpolator(new DecelerateInterpolator())
+                                .start();
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        view.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(160)
+                                .setInterpolator(new DecelerateInterpolator())
+                                .start();
+                        break;
+                    default:
+                        break;
+                }
+                return false; // klik & ripple tetap jalan
+            }
+        });
     }
 
     static TextView text(Context c, String s, float size, int color, boolean bold) {
@@ -83,10 +110,10 @@ final class Ui {
         b.setBackground(primary
                 ? rounded(ACCENT, 999, c)
                 : strokePill(c));
-        b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+        b.setPadding(dp(c, 20), dp(c, 7), dp(c, 20), dp(c, 7));
         b.setMinHeight(dp(c, 40));
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
+        b.setMinimumHeight(dp(c, 40));
+        b.setMinWidth(dp(c, 68));
         ripple(b, c, 999);
         return b;
     }

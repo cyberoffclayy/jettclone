@@ -1,4 +1,4 @@
-# JettClone v2.0.1
+# JettClone v2.0.2
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,7 +17,12 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Fitur v2.0.1
+## Fitur v2.0.2
+
+Perbaikan v2.0.2: logo akses cepat (Google, WhatsApp, TikTok, dll)
+digambar ulang agar rapi dan mudah dikenali; animasi tekan halus pada
+kartu/tombol, transisi antar-layar fade/slide ringan, dan WebView
+dibuat lazy saat pertama dibutuhkan agar membuka clone lebih smooth.
 
 Perbaikan v2.0.1: beranda yang kosong di v2.0 (spacer layout membuat
 header memenuhi layar) diperbaiki; header dua baris agar muat layar
@@ -108,5 +113,5 @@ Atau push ke GitHub: workflow **Build JettClone APK** di
 `.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
 sebagai artifact bernama `JettClone`.
 
-Package: `io.github.cyberoffclayy.jettclone` • versionCode 2 • versionName 2.0
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 4 • versionName 2.0.2
 • Android 9+ (minSdk 28).
