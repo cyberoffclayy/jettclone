@@ -5,29 +5,26 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Properties;
 
 /**
- * Penyimpanan kecil antar-proses: nama clone dan URL terakhir.
- *
- * SharedPreferences tidak aman dipakai dari banyak proses, jadi kita pakai
- * satu file kecil per clone per data. Clone N hanya menulis file miliknya,
- * proses utama hanya membaca. Penulisan lewat file sementara lalu rename
- * supaya pembaca tidak pernah melihat file setengah jadi.
+ * Penyimpanan kecil antar-proses: nama clone, URL terakhir, pengaturan
+ * per clone, dan pengaturan global (clone 0).
+ * File lama v1 (name/lasturl) tetap terbaca apa adanya.
  */
 final class CloneStore {
 
     static final int CLONE_COUNT = 8;
 
-    private CloneStore() {
-    }
+    private CloneStore() {}
 
     private static File dir(Context ctx) {
         File d = new File(ctx.getFilesDir(), "jettclone");
-        if (!d.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            d.mkdirs();
-        }
+        if (!d.exists()) d.mkdirs();
         return d;
     }
 
@@ -39,7 +36,7 @@ final class CloneStore {
         File f = file(ctx, clone, kind);
         if (!f.isFile()) return null;
         try (FileInputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[(int) Math.min(f.length(), 8192)];
+            byte[] buf = new byte[(int) Math.min(f.length(), 65536)];
             int n = in.read(buf);
             if (n <= 0) return null;
             String s = new String(buf, 0, n, StandardCharsets.UTF_8).trim();
@@ -58,19 +55,14 @@ final class CloneStore {
             return;
         }
         if (!tmp.renameTo(target)) {
-            // Rename gagal (jarang): tulis langsung sebagai cadangan.
             try (FileOutputStream out = new FileOutputStream(target)) {
                 out.write(value.getBytes(StandardCharsets.UTF_8));
-            } catch (Exception ignored) {
-            }
-            //noinspection ResultOfMethodCallIgnored
+            } catch (Exception ignored) {}
             tmp.delete();
         }
     }
 
-    static String defaultName(int clone) {
-        return "Clone " + clone;
-    }
+    static String defaultName(int clone) { return "Clone " + clone; }
 
     static String readName(Context ctx, int clone) {
         String name = read(ctx, clone, "name");
@@ -90,7 +82,103 @@ final class CloneStore {
     }
 
     static void clearLastUrl(Context ctx, int clone) {
-        //noinspection ResultOfMethodCallIgnored
         file(ctx, clone, "lasturl").delete();
+    }
+
+    static boolean hasSession(Context ctx, int clone) {
+        String u = readLastUrl(ctx, clone);
+        return u != null && (u.startsWith("http://") || u.startsWith("https://"));
+    }
+
+    static final class Settings {
+        int uaPreset = 0;
+        int screenPreset = 0;
+        int localePreset = 0;
+        boolean canvasSpoof = false;
+        boolean adBlock = true;
+        boolean autoClearCache = false;
+        String pinHash = "";
+
+        Properties toProps() {
+            Properties p = new Properties();
+            p.setProperty("ua", String.valueOf(uaPreset));
+            p.setProperty("screen", String.valueOf(screenPreset));
+            p.setProperty("locale", String.valueOf(localePreset));
+            p.setProperty("canvas", canvasSpoof ? "1" : "0");
+            p.setProperty("adblock", adBlock ? "1" : "0");
+            p.setProperty("autoclear", autoClearCache ? "1" : "0");
+            p.setProperty("pin", pinHash == null ? "" : pinHash);
+            return p;
+        }
+
+        static Settings fromProps(Properties p, Settings base) {
+            Settings s = new Settings();
+            s.uaPreset = parseInt(p.getProperty("ua"), base.uaPreset);
+            s.screenPreset = parseInt(p.getProperty("screen"), base.screenPreset);
+            s.localePreset = parseInt(p.getProperty("locale"), base.localePreset);
+            s.canvasSpoof = "1".equals(p.getProperty("canvas", base.canvasSpoof ? "1" : "0"));
+            s.adBlock = "1".equals(p.getProperty("adblock", base.adBlock ? "1" : "0"));
+            s.autoClearCache = "1".equals(p.getProperty("autoclear", base.autoClearCache ? "1" : "0"));
+            s.pinHash = p.getProperty("pin", "");
+            return s;
+        }
+
+        private static int parseInt(String v, int def) {
+            try { return v == null ? def : Integer.parseInt(v.trim()); }
+            catch (Exception e) { return def; }
+        }
+    }
+
+    static Settings readGlobal(Context ctx) {
+        return readSettingsRaw(ctx, 0, new Settings());
+    }
+
+    static void writeGlobal(Context ctx, Settings s) {
+        writeSettingsRaw(ctx, 0, s);
+    }
+
+    static Settings readSettings(Context ctx, int clone) {
+        Settings base = readGlobal(ctx);
+        base.pinHash = "";
+        base.uaPreset = 0; base.screenPreset = 0; base.localePreset = 0;
+        base.canvasSpoof = false;
+        return readSettingsRaw(ctx, clone, base);
+    }
+
+    static void writeSettings(Context ctx, int clone, Settings s) {
+        writeSettingsRaw(ctx, clone, s);
+    }
+
+    private static Settings readSettingsRaw(Context ctx, int clone, Settings base) {
+        String raw = read(ctx, clone, "settings");
+        if (raw == null) return Settings.fromProps(new Properties(), base);
+        try {
+            Properties p = new Properties();
+            p.load(new StringReader(raw));
+            return Settings.fromProps(p, base);
+        } catch (Exception e) {
+            return base;
+        }
+    }
+
+    private static void writeSettingsRaw(Context ctx, int clone, Settings s) {
+        try {
+            StringWriter w = new StringWriter();
+            s.toProps().store(w, "jettclone");
+            write(ctx, clone, "settings", w.toString());
+        } catch (Exception ignored) {}
+    }
+
+    static String hashPin(int clone, String pin) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(("jettclone:" + clone + ":" + pin)
+                    .getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 }

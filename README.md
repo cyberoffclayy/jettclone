@@ -1,4 +1,4 @@
-# JettClone
+# JettClone v2.0
 
 Satu aplikasi Android berisi **8 browser clone**. Setiap clone punya cookie,
 sesi login, localStorage, cache, dan riwayatnya sendiri — jadi kamu bisa
@@ -17,121 +17,92 @@ Setiap clone berjalan sebagai proses Android terpisah (`:clone1` sampai
 tersimpan di folder yang berbeda. Cookie dan sesi login antar-clone tidak
 saling bocor, dan menghapus data satu clone tidak menyentuh clone lain.
 
-## Instal APK
+## Fitur v2.0
+
+Desain gelap teal premium dengan empat tab bawah: **Beranda**,
+**Proxy & IP**, **Cookie Manager**, dan **Pengaturan**.
+
+- **Beranda**: grid 8 kartu clone (angka besar, label, status sesi, chip
+  `IP: Direct`, tombol Buka, menu ⋮), bar status "X Aktif • 8 Slot",
+  filter Semua/Aktif/Proxy, tombol Hapus Cache.
+- **Pengaturan per clone** (menu ⋮ > Pengaturan clone):
+  - Label clone bebas (mis. "Akun Utama IG").
+  - **Fingerprint**: preset user-agent (Android Chrome, iPhone Safari,
+    Desktop Chrome, dll), tombol **Acak**, preset resolusi layar, dan
+    preset bahasa & zona waktu.
+  - **Canvas & WebRTC Spoofing**: mengacak sidik jari canvas dan
+    memblokir WebRTC agar IP lokal tidak bocor.
+  - **Blokir Pelacak & Iklan**: memblokir domain iklan/pelacak umum.
+  - **Auto-Hapus Cache Saat Tutup**.
+  - **Kunci PIN** per clone (disimpan sebagai hash SHA-256, bukan PIN polos).
+  - **Impor JSON / Ekspor Cookie / Reset Sesi**, lalu tombol besar
+    **Simpan & Buka Clone**.
+- **Cookie Manager**: lihat, ekspor, impor, dan reset cookie tiap clone.
+- **Pengaturan global**: default blokir iklan & auto-hapus cache, hapus
+  cache semua clone, tentang aplikasi.
+- **Di dalam clone**: tombol kembali ke daftar clone selalu terlihat
+  (panah ‹ di header + tombol **Daftar** di toolbar bawah), efek sentuhan
+  ripple, beranda clone dengan akses cepat berlogo situs (Google, YouTube,
+  Facebook, Instagram, WhatsApp, X, TikTok, Telegram) yang digambar dan
+  ditanam lokal di aplikasi — tidak mengambil gambar dari internet.
+- Menu **Tes cookie** untuk membuktikan isolasi antar-clone.
+
+### Proxy per clone: menyusul
+
+Tab **Proxy & IP** dan bagian proxy di pengaturan clone saat ini berstatus
+**menyusul / belum aktif**. Semua clone berjalan **Direct** memakai IP
+perangkat. Tidak ada IP atau ping contoh yang ditampilkan seolah nyata.
+
+### Keterbatasan yang jujur
+
+- **Fingerprint** adalah penyamaran di permukaan (user-agent,
+  `navigator.language`, zona waktu `Intl`, `screen`, canvas, WebRTC).
+  Situs dengan deteksi canggih masih bisa melihat sinyal lain; ini bukan
+  jaminan anti-deteksi penuh.
+- **Ekspor cookie** mengambil cookie yang terbaca untuk domain situs
+  terakhir clone tersebut (API `CookieManager` Android tidak menyediakan
+  daftar semua cookie semua domain). Format berkas JSON:
+  `[{"name":"...","value":"...","domain":"...","path":"/"}]`.
+  Berkas ekspor berisi data sesi sensitif — simpan baik-baik, jangan
+  dibagikan.
+- **Impor cookie** memasang cookie dari berkas JSON format yang sama ke
+  clone yang dipilih.
+- Login Google di WebView kadang ditolak Google ("browser ini mungkin
+  tidak aman"). Itu kebijakan Google, bukan kerusakan aplikasi.
+- Notifikasi push situs tidak berjalan seperti aplikasi asli.
+
+## Instal / update APK
 
 1. Unduh `JettClone.apk` ke HP Android (minimal Android 9).
-2. Ketuk berkas APK untuk menginstal.
+2. Ketuk berkas APK untuk menginstal. Untuk update dari v1.0, instal
+   menimpa aplikasi lama — data clone tetap tersimpan karena tanda
+   tangannya sama.
 3. Karena APK ini tidak berasal dari Play Store, Android akan meminta izin
-   "instal aplikasi tidak dikenal" untuk aplikasi yang kamu pakai membuka APK
-   (mis. Files/Chrome). Izinkan, lalu lanjutkan instalasi.
+   "instal aplikasi tidak dikenal". Izinkan, lalu lanjutkan.
 4. Buka **JettClone** dari daftar aplikasi.
 
-APK ini ditandatangani dengan kunci debug, jadi bisa langsung diinstal untuk
-pemakaian pribadi. Untuk rilis Play Store perlu kunci rilis sendiri.
+Catatan: APK hasil artifact GitHub Actions ditandatangani kunci debug milik
+runner GitHub yang berbeda. Jangan memasang artifact Actions menimpa APK
+lokal (akan gagal / meminta uninstall yang menghapus data).
 
-## Cara pakai
+## Performa
 
-- Layar utama menampilkan 8 clone. Ketuk clone untuk membukanya.
-- Ketik alamat di kolom atas (boleh tanpa `https://`, mis. `facebook.com`),
-  atau ketik kata kunci untuk mencari.
-- Tombol bawah: **Kembali**, **Maju**, **Muat ulang**, **Beranda**.
-- Tombol **Back** Android menavigasi riwayat WebView dulu sebelum keluar.
-- Clone mengingat URL terakhirnya dan membukanya lagi saat dibuka kembali.
-- Menu (kanan atas di dalam clone):
-  - **Tes cookie** — halaman pembuktian isolasi (lihat di bawah).
-  - **Ganti nama clone** — nama baru tampil juga di layar utama.
-  - **Hapus data clone ini** — menghapus cookie/sesi/cache clone itu saja.
-  - **Tentang isolasi clone** — penjelasan singkat.
+- Layar utama tidak membuat WebView; WebView hanya dibuat saat clone dibuka.
+- Satu WebView per clone, hardware layer + offscreen pre-raster aktif.
+- Clone lain tidak di-preload. WebView dihancurkan bersih saat clone ditutup.
+- Tanpa dependensi eksternal: Java murni + framework Android, APK kecil.
 
-### Tes cookie (bukti isolasi)
+## Build
 
-1. Buka Clone 1 → Menu → **Tes cookie**. Hitungan kunjungan mulai dari 1,
-   cookie `jettclone_clone=1` tersimpan.
-2. Tutup, buka lagi Clone 1 → Tes cookie. Hitungan lanjut ke 2, 3, dst.
-   (data tersimpan).
-3. Buka Clone 2 → Tes cookie. Hitungan mulai dari 1 lagi dan cookie-nya
-   `jettclone_clone=2`. Artinya data Clone 2 benar-benar terpisah dari
-   Clone 1.
-
-## Performa: dibuat seringan mungkin
-
-- Java + framework Android saja, **tanpa library tambahan** — APK kecil
-  (ratusan KB) dan tidak ada beban library berat.
-- WebView **hanya dibuat saat clone dibuka**. Layar utama tidak memuat
-  WebView sama sekali, dan clone yang belum dibuka tidak di-preload.
-- Satu WebView per clone, dihancurkan bersih saat clone ditutup, timer
-  WebView dijeda saat clone tidak di depan (aman karena tiap clone prosesnya
-  sendiri).
-- Hardware acceleration aktif, mode cache bawaan, tanpa animasi/efek berat.
-
-Kalau terasa berat/ngelag, biasanya penyebabnya situsnya sendiri yang berat
-atau terlalu banyak clone terbuka sekaligus. Yang bisa dilakukan:
-
-1. **Tutup clone yang tidak dipakai** dari layar aplikasi terakhir (recent
-   apps) — geser kartunya. Sesi login tetap tersimpan karena cookie
-   persisten, jadi tidak perlu login ulang.
-2. **Hapus data clone** yang sudah menumpuk cache (Menu → Hapus data clone
-   ini), lalu login lagi seperlunya.
-3. **Update Android System WebView dan Chrome** dari Play Store — mesin
-   browser JettClone mengikuti komponen itu, versi baru biasanya lebih
-   lancar dan aman.
-4. Di HP RAM kecil, membuka 8 clone sekaligus akan membuat Android menutup
-   proses clone latar secara otomatis. Itu normal; saat dibuka lagi clone
-   memuat ulang halaman terakhir, sesi login tetap ada.
-
-## Batasan yang perlu diketahui
-
-- Butuh **Android 9 (API 28) atau lebih baru**.
-- Instal dari luar Play Store perlu izin "instal aplikasi tidak dikenal".
-- Beberapa layanan menolak login lewat WebView. Contoh paling umum: **login
-  Google** sering menampilkan pesan "browser ini mungkin tidak aman". Itu
-  kebijakan layanan tersebut, bukan kerusakan JettClone. Situs lain umumnya
-  bisa login normal, tapi tidak ada jaminan untuk semua situs.
-- Notifikasi push dari situs (mis. pesan WhatsApp Web) tidak berjalan seperti
-  aplikasi asli.
-- Unduhan diserahkan ke aplikasi lain; unggah berkas dasar didukung.
-
-## Build ulang lewat GitHub Actions
-
-Project ini sudah berisi workflow `.github/workflows/build-apk.yml` yang
-membangun APK secara otomatis.
-
-Repository project ini: <https://github.com/cyberoffclayy/jettclone>.
-Package name aplikasi `io.github.cyberoffclayy.jettclone` memakai konvensi
-reverse-domain GitHub Pages, jadi tidak butuh domain berbayar.
-
-Untuk push ulang dari komputer lokal:
+Project Gradle standar (AGP 8.5.2, Gradle 8.7, JDK 17, compileSdk 34):
 
 ```bash
-cd jettclone
-git init
-git add .
-git commit -m "JettClone v1.0"
-git branch -M main
-git remote add origin https://github.com/cyberoffclayy/jettclone.git
-git push -u origin main
+gradle assembleDebug
 ```
 
-3. Di GitHub, buka tab **Actions**. Workflow **Build JettClone APK** berjalan
-   otomatis setiap push ke `main`, atau jalankan manual lewat tombol
-   **Run workflow**.
-4. Setelah selesai, unduh artifact **JettClone** di halaman run tersebut —
-   isinya `JettClone.apk` siap instal.
+Atau push ke GitHub: workflow **Build JettClone APK** di
+`.github/workflows/build-apk.yml` membangun APK debug dan mengunggahnya
+sebagai artifact bernama `JettClone`.
 
-## Build lokal
-
-Butuh JDK 17 dan Android SDK (platform 34, build-tools 34):
-
-```bash
-./gradlew assembleDebug
-# hasil: app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Struktur singkat
-
-- `JettCloneApp` — menentukan suffix direktori data WebView per proses clone.
-- `MainActivity` — daftar 8 clone (tanpa WebView, ringan).
-- `BaseCloneActivity` + `Clone1Activity`..`Clone8Activity` — layar browser
-  tiap clone, masing-masing di proses `:cloneN`.
-- `CloneStore` — nama clone & URL terakhir per clone (file kecil per clone,
-  aman antar-proses).
+Package: `io.github.cyberoffclayy.jettclone` • versionCode 2 • versionName 2.0
+• Android 9+ (minSdk 28).
